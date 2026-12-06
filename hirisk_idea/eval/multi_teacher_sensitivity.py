@@ -1,4 +1,4 @@
-"""Multi-Teacher Sensitivity Audit: Qwen4-35B-A3B vs. DeepSeek-V4.1-Flash vs. No-Teacher (FARD v3, 10 seeds)."""
+"""Multi-Teacher Sensitivity Audit: Qwen4-35B-A3B vs. DeepSeek-V4.1-Flash vs. Hy4-flash vs. No-Teacher (FARD v3, 10 seeds)."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ from hirisk_idea.llm.client import match_verbal_label, parse_json_response
 from hirisk_idea.run_journal_experiments import DOMAIN_CONFIGS
 
 DEEPSEEK_CACHE_PATH: Path = CACHE_DIR / "llm_cache_deepseek.sqlite"
+HY4_CACHE_PATH: Path = CACHE_DIR / "llm_cache_hy4.sqlite"
 
 
 class _ReadOnlyPrimaryCacheClient(CachedLLMClient):
@@ -72,8 +73,14 @@ class _SecondaryCachedClient(CachedLLMClient):
         max_retries: int = 6,
         min_interval_sec: float = 0.20,
         include_chat_template_kwargs: bool = True,
+        extra_payload: dict | None = None,
+        min_max_tokens: int = 160,
+        missing_key_env_name: str = "SECONDARY_API_KEY",
     ) -> None:
         self._has_live_key = bool(api_key.strip())
+        self._missing_key_env_name = missing_key_env_name
+        self.min_max_tokens = int(min_max_tokens)
+        self.extra_payload = dict(extra_payload) if extra_payload else {}
         super().__init__(
             base_url=base_url,
             api_key=api_key.strip() or "offline-cache-only",
@@ -100,7 +107,7 @@ class _SecondaryCachedClient(CachedLLMClient):
                 return cached
         if not self._has_live_key:
             raise RuntimeError(
-                "DEEPSEEK_API_KEY is required to query uncached entries in llm_cache_deepseek.sqlite."
+                f"{self._missing_key_env_name} is required to query uncached entries in {self.cache_path.name}."
             )
 
         import re
@@ -110,10 +117,12 @@ class _SecondaryCachedClient(CachedLLMClient):
             "model": self.model,
             "messages": messages,
             "temperature": temperature,
-            "max_tokens": max_tokens,
+            "max_tokens": max(int(max_tokens), self.min_max_tokens),
         }
         if self.include_chat_template_kwargs and not enable_thinking:
             payload["chat_template_kwargs"] = {"enable_thinking": False}
+        if self.extra_payload:
+            payload.update(self.extra_payload)
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -248,12 +257,16 @@ def _inspect_verbal_parse_quality(
     }
 
 
-def _smoke_test_secondary_client(ds_client: _SecondaryCachedClient, cfg0: dict) -> _SecondaryCachedClient:
+def _smoke_test_secondary_client(
+    client: _SecondaryCachedClient,
+    cfg0: dict,
+    tag: str = "Secondary",
+) -> _SecondaryCachedClient:
     """Run a 1-case smoke test on Finance cached_train_idx[0] and adjust chat_template_kwargs if rejected."""
     dataset, train_idx, _, few_shot, base_rate = _build_domain_train_prompt_context(cfg0)
     idx0 = int(train_idx[0])
     try:
-        lbl, lidx, raw = ds_client.query_verbal_probability(
+        lbl, lidx, raw = client.query_verbal_probability(
             scenario=dataset.scenario_desc,
             case_text=dataset.texts[idx0],
             verbal_scale=VERBAL_SCALE,
@@ -261,16 +274,16 @@ def _smoke_test_secondary_client(ds_client: _SecondaryCachedClient, cfg0: dict) 
             few_shot_examples=few_shot,
             base_rate=base_rate,
         )
-        kwargs_mode = "kept" if ds_client.include_chat_template_kwargs else "stripped"
+        kwargs_mode = "kept" if client.include_chat_template_kwargs else "stripped"
     except Exception as exc:
         resp_obj = getattr(exc, "response", None)
-        if resp_obj is not None and resp_obj.status_code == 400 and ds_client.include_chat_template_kwargs:
+        if resp_obj is not None and resp_obj.status_code == 400 and client.include_chat_template_kwargs:
             print(
-                f"[Smoke Test] Endpoint rejected chat_template_kwargs with HTTP 400 ({resp_obj.text[:160]}); "
+                f"[Smoke Test: {tag}] Endpoint rejected chat_template_kwargs with HTTP 400 ({resp_obj.text[:160]}); "
                 "retrying with include_chat_template_kwargs=False."
             )
-            ds_client.include_chat_template_kwargs = False
-            lbl, lidx, raw = ds_client.query_verbal_probability(
+            client.include_chat_template_kwargs = False
+            lbl, lidx, raw = client.query_verbal_probability(
                 scenario=dataset.scenario_desc,
                 case_text=dataset.texts[idx0],
                 verbal_scale=VERBAL_SCALE,
@@ -282,26 +295,48 @@ def _smoke_test_secondary_client(ds_client: _SecondaryCachedClient, cfg0: dict) 
         else:
             raise
 
-    content = (raw.get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+    choice = raw.get("choices", [{}])[0]
+    content = (choice.get("message", {}).get("content") or "").strip()
+    finish_reason = choice.get("finish_reason")
+    reasoning_tokens = (raw.get("usage") or {}).get("reasoning_tokens")
     parsed = parse_json_response(content)
     print(
-        f"[Smoke Test] OK (chat_template_kwargs={kwargs_mode}, label={lbl!r}, idx={lidx}, "
-        f"json_keys={list(parsed.keys())}, cache_count={ds_client.cache_count()})"
+        f"[Smoke Test: {tag}] OK (chat_template_kwargs={kwargs_mode}, finish={finish_reason}, "
+        f"reasoning_tokens={reasoning_tokens}, label={lbl!r}, idx={lidx}, "
+        f"json_keys={list(parsed.keys())}, cache_count={client.cache_count()})"
     )
-    return ds_client
+    assert finish_reason == "stop", f"[{tag}] Smoke test truncated (finish_reason={finish_reason})"
+    assert bool(parsed.get("confidence")), f"[{tag}] Smoke test missing JSON confidence field: {content!r}"
+    return client
+
+
+def _pairwise_agreement(v_a: np.ndarray, v_b: np.ndarray) -> dict:
+    sp_r, sp_p = spearmanr(v_a, v_b)
+    pe_r, pe_p = pearsonr(v_a, v_b)
+    return {
+        "spearman_r": float(sp_r) if np.isfinite(sp_r) else 0.0,
+        "spearman_p": float(sp_p) if np.isfinite(sp_p) else 1.0,
+        "pearson_r": float(pe_r) if np.isfinite(pe_r) else 0.0,
+        "pearson_p": float(pe_p) if np.isfinite(pe_p) else 1.0,
+        "exact_bin_agreement": float(np.mean(v_a == v_b)),
+        "within_1bin_agreement": float(np.mean(np.abs(v_a - v_b) <= 1)),
+    }
 
 
 def _domain_teacher_stats(
     v_qwen: np.ndarray,
     v_ds: np.ndarray,
+    v_hy4: np.ndarray,
     y_pool: np.ndarray,
 ) -> dict:
-    sp_r, sp_p = spearmanr(v_qwen, v_ds)
-    pe_r, pe_p = pearsonr(v_qwen, v_ds)
+    ds_vs_qwen = _pairwise_agreement(v_ds, v_qwen)
+    hy4_vs_qwen = _pairwise_agreement(v_hy4, v_qwen)
+    hy4_vs_ds = _pairwise_agreement(v_hy4, v_ds)
     return {
         "n_train_pool": int(len(y_pool)),
         "qwen4_auroc": float(roc_auc_score(y_pool, v_qwen)),
         "deepseek_auroc": float(roc_auc_score(y_pool, v_ds)),
+        "hy4_auroc": float(roc_auc_score(y_pool, v_hy4)),
         "qwen4_sigma_llm_sq_raw": float(estimate_teacher_oof_variance(v_qwen, y_pool, seed=42, prior_n0=0.0)),
         "qwen4_sigma_llm_sq_shrunk": float(
             estimate_teacher_oof_variance(v_qwen, y_pool, seed=42, prior_n0=20.0, prior_sigma_sq=1.5)
@@ -310,12 +345,21 @@ def _domain_teacher_stats(
         "deepseek_sigma_llm_sq_shrunk": float(
             estimate_teacher_oof_variance(v_ds, y_pool, seed=42, prior_n0=20.0, prior_sigma_sq=1.5)
         ),
-        "spearman_r": float(sp_r) if np.isfinite(sp_r) else 0.0,
-        "spearman_p": float(sp_p) if np.isfinite(sp_p) else 1.0,
-        "pearson_r": float(pe_r) if np.isfinite(pe_r) else 0.0,
-        "pearson_p": float(pe_p) if np.isfinite(pe_p) else 1.0,
-        "exact_bin_agreement": float(np.mean(v_qwen == v_ds)),
-        "within_1bin_agreement": float(np.mean(np.abs(v_qwen - v_ds) <= 1)),
+        "hy4_sigma_llm_sq_raw": float(estimate_teacher_oof_variance(v_hy4, y_pool, seed=42, prior_n0=0.0)),
+        "hy4_sigma_llm_sq_shrunk": float(
+            estimate_teacher_oof_variance(v_hy4, y_pool, seed=42, prior_n0=20.0, prior_sigma_sq=1.5)
+        ),
+        "spearman_r": ds_vs_qwen["spearman_r"],
+        "spearman_p": ds_vs_qwen["spearman_p"],
+        "pearson_r": ds_vs_qwen["pearson_r"],
+        "pearson_p": ds_vs_qwen["pearson_p"],
+        "exact_bin_agreement": ds_vs_qwen["exact_bin_agreement"],
+        "within_1bin_agreement": ds_vs_qwen["within_1bin_agreement"],
+        "inter_teacher_agreement": {
+            "deepseek_vs_qwen4": ds_vs_qwen,
+            "hy4_vs_qwen4": hy4_vs_qwen,
+            "hy4_vs_deepseek": hy4_vs_ds,
+        },
     }
 
 
@@ -337,10 +381,31 @@ def run_multi_teacher_sensitivity() -> dict:
         max_retries=6,
         min_interval_sec=0.20,
         include_chat_template_kwargs=True,
+        min_max_tokens=160,
+        missing_key_env_name="DEEPSEEK_API_KEY",
+    )
+    ds_before = ds_client.cache_count()
+
+    hy4_base_url = os.getenv("HY4_BASE_URL", "https://developer.amd.com.cn/radeon/api/v1").strip()
+    hy4_api_key = os.getenv("HY4_API_KEY", "").strip()
+    hy4_model = os.getenv("HY4_MODEL", "Hy4-flash").strip()
+    hy4_client = _SecondaryCachedClient(
+        base_url=hy4_base_url,
+        api_key=hy4_api_key,
+        model=hy4_model,
+        cache_path=HY4_CACHE_PATH,
+        timeout=60,
+        max_retries=6,
+        min_interval_sec=0.20,
+        include_chat_template_kwargs=False,
+        extra_payload={"reasoning_effort": "none"},
+        min_max_tokens=160,
+        missing_key_env_name="HY4_API_KEY",
     )
 
-    # 1-case smoke test on Finance cached_train_idx[0] before querying the full 370-case pool
-    ds_client = _smoke_test_secondary_client(ds_client, DOMAIN_CONFIGS[0])
+    # 1-case smoke test on Finance cached_train_idx[0] before querying the full 370-case pools
+    ds_client = _smoke_test_secondary_client(ds_client, DOMAIN_CONFIGS[0], tag=ds_model)
+    hy4_client = _smoke_test_secondary_client(hy4_client, DOMAIN_CONFIGS[0], tag=hy4_model)
 
     v4_ref_path = OUTPUT_DIR / "sota_benchmark_v4.json"
     v4_ref = json.loads(v4_ref_path.read_text(encoding="utf-8")) if v4_ref_path.exists() else None
@@ -368,9 +433,19 @@ def run_multi_teacher_sensitivity() -> dict:
         assert np.array_equal(ds_train_idx, cached_train_idx), f"Train index mismatch on {cfg['domain']}"
         assert np.array_equal(ds_test_idx, cached_test_idx), f"Test index mismatch on {cfg['domain']}"
 
-        # Query DeepSeek-V4.1-Flash ONLY on cached_train_idx into llm_cache_deepseek.sqlite
+        # Query DeepSeek-V4.1-Flash and Hy4-flash ONLY on cached_train_idx into separate caches
         cached_train_v_ds, _ = collect_llm_verbal_ratings(
             ds_client,
+            ds_dataset,
+            cached_train_idx,
+            verbal_scale=VERBAL_SCALE,
+            max_workers=4,
+            enable_thinking=False,
+            few_shot_examples=few_shot_examples,
+            base_rate=base_rate,
+        )
+        cached_train_v_hy4, _ = collect_llm_verbal_ratings(
+            hy4_client,
             ds_dataset,
             cached_train_idx,
             verbal_scale=VERBAL_SCALE,
@@ -384,15 +459,21 @@ def run_multi_teacher_sensitivity() -> dict:
         parse_ds = _inspect_verbal_parse_quality(
             ds_client, ds_dataset, cached_train_idx, few_shot_examples, base_rate
         )
+        parse_hy4 = _inspect_verbal_parse_quality(
+            hy4_client, ds_dataset, cached_train_idx, few_shot_examples, base_rate
+        )
         parse_qwen = _inspect_verbal_parse_quality(
             qwen_client, dataset, cached_train_idx, few_shot_examples, base_rate
         )
-        teacher_diag = _domain_teacher_stats(cached_train_v_qwen, cached_train_v_ds, dataset.y[cached_train_idx])
+        teacher_diag = _domain_teacher_stats(
+            cached_train_v_qwen, cached_train_v_ds, cached_train_v_hy4, dataset.y[cached_train_idx]
+        )
 
         print(
-            f"[{dataset.domain}] n_tr={len(cached_train_idx)} | DeepSeek parse JSON={parse_ds['json_valid_count']}/{parse_ds['n_cases']}, "
-            f"fallback={parse_ds['fallback_count']} | Teacher AUROC Qwen={teacher_diag['qwen4_auroc']:.3f}, "
-            f"DS={teacher_diag['deepseek_auroc']:.3f}, Spearman={teacher_diag['spearman_r']:.3f}"
+            f"[{dataset.domain}] n_tr={len(cached_train_idx)} | DS JSON={parse_ds['json_valid_count']}/{parse_ds['n_cases']} "
+            f"(fb={parse_ds['fallback_count']}) | Hy4 JSON={parse_hy4['json_valid_count']}/{parse_hy4['n_cases']} "
+            f"(fb={parse_hy4['fallback_count']}) | Teacher AUROC Qwen={teacher_diag['qwen4_auroc']:.3f}, "
+            f"DS={teacher_diag['deepseek_auroc']:.3f}, Hy4={teacher_diag['hy4_auroc']:.3f}"
         )
 
         # Evaluate 10 seeds identically to sota_benchmark_v4_upgrades.run_part1_highpower_10seeds
@@ -401,6 +482,7 @@ def run_multi_teacher_sensitivity() -> dict:
             "No-Teacher": None,
             "Qwen4-35B-A3B": cached_train_v_qwen,
             "DeepSeek-V4.1-Flash": cached_train_v_ds,
+            "Hy4-flash": cached_train_v_hy4,
         }
         regime_runs: dict[str, dict[str, list[dict[str, float]]]] = {
             rname: {"dz": [], "unified": [], "diag": []} for rname in regimes
@@ -500,7 +582,10 @@ def run_multi_teacher_sensitivity() -> dict:
         paired_comparisons: dict[str, dict] = {}
         pairs = [
             ("deepseek_vs_qwen4", "DeepSeek-V4.1-Flash", "Qwen4-35B-A3B"),
+            ("hy4_vs_qwen4", "Hy4-flash", "Qwen4-35B-A3B"),
+            ("hy4_vs_deepseek", "Hy4-flash", "DeepSeek-V4.1-Flash"),
             ("deepseek_vs_no_teacher", "DeepSeek-V4.1-Flash", "No-Teacher"),
+            ("hy4_vs_no_teacher", "Hy4-flash", "No-Teacher"),
             ("qwen4_vs_no_teacher", "Qwen4-35B-A3B", "No-Teacher"),
         ]
         metrics_spec = [
@@ -531,6 +616,7 @@ def run_multi_teacher_sensitivity() -> dict:
                 "parse_quality": {
                     "Qwen4-35B-A3B": parse_qwen,
                     "DeepSeek-V4.1-Flash": parse_ds,
+                    "Hy4-flash": parse_hy4,
                 },
                 "teacher_diagnostics": teacher_diag,
                 "regimes": regime_agg,
@@ -542,28 +628,38 @@ def run_multi_teacher_sensitivity() -> dict:
             f"[{dataset.domain} 10-seed] "
             f"Uni AURC_t*: NoT={regime_agg['No-Teacher']['unified']['aurc_tstar']['mean']:.3f}, "
             f"Qwen4={regime_agg['Qwen4-35B-A3B']['unified']['aurc_tstar']['mean']:.3f}, "
-            f"DS={regime_agg['DeepSeek-V4.1-Flash']['unified']['aurc_tstar']['mean']:.3f} | "
+            f"DS={regime_agg['DeepSeek-V4.1-Flash']['unified']['aurc_tstar']['mean']:.3f}, "
+            f"Hy4={regime_agg['Hy4-flash']['unified']['aurc_tstar']['mean']:.3f} | "
             f"DZ AUROC: NoT={regime_agg['No-Teacher']['dz']['auroc']['mean']:.3f}, "
             f"Qwen4={regime_agg['Qwen4-35B-A3B']['dz']['auroc']['mean']:.3f}, "
-            f"DS={regime_agg['DeepSeek-V4.1-Flash']['dz']['auroc']['mean']:.3f} ({time.time() - t0_dom:.1f}s)"
+            f"DS={regime_agg['DeepSeek-V4.1-Flash']['dz']['auroc']['mean']:.3f}, "
+            f"Hy4={regime_agg['Hy4-flash']['dz']['auroc']['mean']:.3f} ({time.time() - t0_dom:.1f}s)"
         )
 
     qwen_after = qwen_client.cache_count()
     ds_after = ds_client.cache_count()
+    hy4_after = hy4_client.cache_count()
     assert qwen_after == qwen_before == 1459, f"Primary Qwen4 cache modified: {qwen_before} -> {qwen_after}!"
+    if ds_before == 370:
+        assert ds_after == 370, f"Secondary DeepSeek cache modified: {ds_before} -> {ds_after}!"
 
     qwen_client.close()
     ds_client.close()
+    hy4_client.close()
 
     payload = {
         "benchmark": "Multi-Teacher Sensitivity Audit (FARD v3, 10 seeds)",
         "primary_teacher": "Qwen4-35B-A3B",
         "secondary_teacher": ds_model,
+        "tertiary_teacher": hy4_model,
         "secondary_endpoint": ds_base_url,
+        "tertiary_endpoint": hy4_base_url,
         "qwen_cache_path": str(qwen_client.cache_path),
         "qwen_cache_count": int(qwen_after),
         "deepseek_cache_path": str(ds_client.cache_path),
         "deepseek_cache_count": int(ds_after),
+        "hy4_cache_path": str(hy4_client.cache_path),
+        "hy4_cache_count": int(hy4_after),
         "total_train_pool_cases": int(total_train_queries),
         "verified_qwen_matches_v4_json": bool(len(v4_ref_by_domain) == len(DOMAIN_CONFIGS)),
         "elapsed_total_sec": float(time.time() - t0_all),
@@ -574,27 +670,31 @@ def run_multi_teacher_sensitivity() -> dict:
 
 def _render_markdown(res: dict) -> str:
     lines = [
-        "# Multi-Teacher Sensitivity Audit: Qwen4-35B-A3B vs. DeepSeek-V4.1-Flash vs. No-Teacher",
+        "# Multi-Teacher Sensitivity Audit: Qwen4-35B-A3B vs. DeepSeek-V4.1-Flash vs. Hy4-flash vs. No-Teacher",
         "",
         f"- Primary teacher cache (`{res['qwen_cache_path']}`): **{res['qwen_cache_count']}** entries (verified untouched).",
         f"- Secondary teacher cache (`{res['deepseek_cache_path']}`): **{res['deepseek_cache_count']}** entries (`{res['secondary_teacher']}`, training pools only: 120 + 100 + 150 = 370 cases).",
+        f"- Tertiary teacher cache (`{res['hy4_cache_path']}`): **{res['hy4_cache_count']}** entries (`{res['tertiary_teacher']}`, training pools only: 120 + 100 + 150 = 370 cases).",
         f"- Exact `sota_benchmark_v4.json` reproduction for Qwen4-35B-A3B: **{res['verified_qwen_matches_v4_json']}**.",
         f"- All measured counterfactual sensitivity checks (`cf_max_diff`): **0.0000** across every seed and teacher regime.",
         "",
         "## 1. Teacher Pool Quality & Inter-Teacher Agreement (Cached Training Pools)",
         "",
-        "| Domain | $n_{\\mathrm{pool}}$ | Qwen4 AUROC | DeepSeek AUROC | Qwen4 $\\hat{\\sigma}_{\\mathrm{llm}}^2$ (raw / shrunk) | DeepSeek $\\hat{\\sigma}_{\\mathrm{llm}}^2$ (raw / shrunk) | Spearman $r$ | Exact / $\\pm 1$-Bin Match | DeepSeek JSON OK / Fallbacks |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Domain | $n_{\\mathrm{pool}}$ | AUROC (Q4 / DS / Hy4) | Shrunk $\\hat{\\sigma}_{\\mathrm{llm}}^2$ (Q4 / DS / Hy4) | Spearman $r$ (DS-Q4 / Hy4-Q4 / Hy4-DS) | $\\pm 1$-Bin Match (DS-Q4 / Hy4-Q4 / Hy4-DS) | JSON OK / Fallbacks (DS ; Hy4) |",
+        "|---|---:|---|---|---|---|---|",
     ]
     for d in res["domains"]:
         td = d["teacher_diagnostics"]
-        pq = d["parse_quality"]["DeepSeek-V4.1-Flash"]
+        ita = td["inter_teacher_agreement"]
+        pq_ds = d["parse_quality"]["DeepSeek-V4.1-Flash"]
+        pq_hy4 = d["parse_quality"]["Hy4-flash"]
         lines.append(
-            f"| {d['domain']} | {td['n_train_pool']} | {td['qwen4_auroc']:.3f} | {td['deepseek_auroc']:.3f} | "
-            f"{td['qwen4_sigma_llm_sq_raw']:.3f} / {td['qwen4_sigma_llm_sq_shrunk']:.3f} | "
-            f"{td['deepseek_sigma_llm_sq_raw']:.3f} / {td['deepseek_sigma_llm_sq_shrunk']:.3f} | "
-            f"{td['spearman_r']:.3f} | {td['exact_bin_agreement']:.1%} / {td['within_1bin_agreement']:.1%} | "
-            f"{pq['json_valid_count']}/{pq['n_cases']} / {pq['fallback_count']} |"
+            f"| {d['domain']} | {td['n_train_pool']} | "
+            f"{td['qwen4_auroc']:.3f} / {td['deepseek_auroc']:.3f} / {td['hy4_auroc']:.3f} | "
+            f"{td['qwen4_sigma_llm_sq_shrunk']:.3f} / {td['deepseek_sigma_llm_sq_shrunk']:.3f} / {td['hy4_sigma_llm_sq_shrunk']:.3f} | "
+            f"{ita['deepseek_vs_qwen4']['spearman_r']:.3f} / {ita['hy4_vs_qwen4']['spearman_r']:.3f} / {ita['hy4_vs_deepseek']['spearman_r']:.3f} | "
+            f"{ita['deepseek_vs_qwen4']['within_1bin_agreement']:.1%} / {ita['hy4_vs_qwen4']['within_1bin_agreement']:.1%} / {ita['hy4_vs_deepseek']['within_1bin_agreement']:.1%} | "
+            f"{pq_ds['json_valid_count']}/{pq_ds['n_cases']} ({pq_ds['fallback_count']}) ; {pq_hy4['json_valid_count']}/{pq_hy4['n_cases']} ({pq_hy4['fallback_count']}) |"
         )
 
     lines.extend([
@@ -606,7 +706,7 @@ def _render_markdown(res: dict) -> str:
     ])
     for d in res["domains"]:
         for branch_key, branch_lbl in [("unified", "Unified"), ("dz", "Direct-Zero")]:
-            for rname in ["No-Teacher", "Qwen4-35B-A3B", "DeepSeek-V4.1-Flash"]:
+            for rname in ["No-Teacher", "Qwen4-35B-A3B", "DeepSeek-V4.1-Flash", "Hy4-flash"]:
                 reg = d["regimes"][rname]
                 diag = reg["diagnostics"]
                 m = reg[branch_key]
@@ -631,7 +731,10 @@ def _render_markdown(res: dict) -> str:
     for d in res["domains"]:
         for pair_id, pair_lbl in [
             ("deepseek_vs_qwen4", "DeepSeek vs Qwen4"),
+            ("hy4_vs_qwen4", "Hy4 vs Qwen4"),
+            ("hy4_vs_deepseek", "Hy4 vs DeepSeek"),
             ("deepseek_vs_no_teacher", "DeepSeek vs No-Teacher"),
+            ("hy4_vs_no_teacher", "Hy4 vs No-Teacher"),
             ("qwen4_vs_no_teacher", "Qwen4 vs No-Teacher"),
         ]:
             for branch_key, branch_lbl in [("unified", "Unified"), ("dz", "Direct-Zero")]:
