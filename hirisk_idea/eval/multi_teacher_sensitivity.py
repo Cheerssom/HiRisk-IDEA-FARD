@@ -1,4 +1,4 @@
-"""Multi-Teacher Sensitivity Audit: Qwen4-35B-A3B vs. DeepSeek-V4.1-Flash vs. Hy4-flash vs. No-Teacher (FARD v3, 10 seeds)."""
+"""Multi-Teacher Sensitivity Audit: Qwen4-35B-A3B vs. DeepSeek-V4.1-Flash vs. Hy4-flash vs. GLM-5.3-Flash vs. No-Teacher (FARD v3, 10 seeds)."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from hirisk_idea.run_journal_experiments import DOMAIN_CONFIGS
 
 DEEPSEEK_CACHE_PATH: Path = CACHE_DIR / "llm_cache_deepseek.sqlite"
 HY4_CACHE_PATH: Path = CACHE_DIR / "llm_cache_hy4.sqlite"
+GLM_CACHE_PATH: Path = CACHE_DIR / "llm_cache_glm.sqlite"
 
 
 class _ReadOnlyPrimaryCacheClient(CachedLLMClient):
@@ -327,16 +328,21 @@ def _domain_teacher_stats(
     v_qwen: np.ndarray,
     v_ds: np.ndarray,
     v_hy4: np.ndarray,
+    v_glm: np.ndarray,
     y_pool: np.ndarray,
 ) -> dict:
     ds_vs_qwen = _pairwise_agreement(v_ds, v_qwen)
     hy4_vs_qwen = _pairwise_agreement(v_hy4, v_qwen)
     hy4_vs_ds = _pairwise_agreement(v_hy4, v_ds)
+    glm_vs_qwen = _pairwise_agreement(v_glm, v_qwen)
+    glm_vs_ds = _pairwise_agreement(v_glm, v_ds)
+    glm_vs_hy4 = _pairwise_agreement(v_glm, v_hy4)
     return {
         "n_train_pool": int(len(y_pool)),
         "qwen4_auroc": float(roc_auc_score(y_pool, v_qwen)),
         "deepseek_auroc": float(roc_auc_score(y_pool, v_ds)),
         "hy4_auroc": float(roc_auc_score(y_pool, v_hy4)),
+        "glm_auroc": float(roc_auc_score(y_pool, v_glm)),
         "qwen4_sigma_llm_sq_raw": float(estimate_teacher_oof_variance(v_qwen, y_pool, seed=42, prior_n0=0.0)),
         "qwen4_sigma_llm_sq_shrunk": float(
             estimate_teacher_oof_variance(v_qwen, y_pool, seed=42, prior_n0=20.0, prior_sigma_sq=1.5)
@@ -349,6 +355,10 @@ def _domain_teacher_stats(
         "hy4_sigma_llm_sq_shrunk": float(
             estimate_teacher_oof_variance(v_hy4, y_pool, seed=42, prior_n0=20.0, prior_sigma_sq=1.5)
         ),
+        "glm_sigma_llm_sq_raw": float(estimate_teacher_oof_variance(v_glm, y_pool, seed=42, prior_n0=0.0)),
+        "glm_sigma_llm_sq_shrunk": float(
+            estimate_teacher_oof_variance(v_glm, y_pool, seed=42, prior_n0=20.0, prior_sigma_sq=1.5)
+        ),
         "spearman_r": ds_vs_qwen["spearman_r"],
         "spearman_p": ds_vs_qwen["spearman_p"],
         "pearson_r": ds_vs_qwen["pearson_r"],
@@ -359,6 +369,9 @@ def _domain_teacher_stats(
             "deepseek_vs_qwen4": ds_vs_qwen,
             "hy4_vs_qwen4": hy4_vs_qwen,
             "hy4_vs_deepseek": hy4_vs_ds,
+            "glm_vs_qwen4": glm_vs_qwen,
+            "glm_vs_deepseek": glm_vs_ds,
+            "glm_vs_hy4": glm_vs_hy4,
         },
     }
 
@@ -402,10 +415,28 @@ def run_multi_teacher_sensitivity() -> dict:
         min_max_tokens=160,
         missing_key_env_name="HY4_API_KEY",
     )
+    hy4_before = hy4_client.cache_count()
 
-    # 1-case smoke test on Finance cached_train_idx[0] before querying the full 370-case pools
+    glm_base_url = os.getenv("GLM_BASE_URL", "https://developer.amd.com.cn/radeon/api/v1").strip()
+    glm_api_key = os.getenv("GLM_API_KEY", "").strip()
+    glm_model = os.getenv("GLM_MODEL", "GLM-5.3-Flash").strip()
+    glm_client = _SecondaryCachedClient(
+        base_url=glm_base_url,
+        api_key=glm_api_key,
+        model=glm_model,
+        cache_path=GLM_CACHE_PATH,
+        timeout=120,
+        max_retries=6,
+        min_interval_sec=0.15,
+        include_chat_template_kwargs=False,
+        min_max_tokens=2048,
+        missing_key_env_name="GLM_API_KEY",
+    )
+
+    # 1-case smoke tests on Finance cached_train_idx[0] before querying full 370-case pools
     ds_client = _smoke_test_secondary_client(ds_client, DOMAIN_CONFIGS[0], tag=ds_model)
     hy4_client = _smoke_test_secondary_client(hy4_client, DOMAIN_CONFIGS[0], tag=hy4_model)
+    glm_client = _smoke_test_secondary_client(glm_client, DOMAIN_CONFIGS[0], tag=glm_model)
 
     v4_ref_path = OUTPUT_DIR / "sota_benchmark_v4.json"
     v4_ref = json.loads(v4_ref_path.read_text(encoding="utf-8")) if v4_ref_path.exists() else None
@@ -433,7 +464,7 @@ def run_multi_teacher_sensitivity() -> dict:
         assert np.array_equal(ds_train_idx, cached_train_idx), f"Train index mismatch on {cfg['domain']}"
         assert np.array_equal(ds_test_idx, cached_test_idx), f"Test index mismatch on {cfg['domain']}"
 
-        # Query DeepSeek-V4.1-Flash and Hy4-flash ONLY on cached_train_idx into separate caches
+        # Query DeepSeek-V4.1-Flash, Hy4-flash, and GLM-5.3-Flash ONLY on cached_train_idx into separate caches
         cached_train_v_ds, _ = collect_llm_verbal_ratings(
             ds_client,
             ds_dataset,
@@ -454,6 +485,16 @@ def run_multi_teacher_sensitivity() -> dict:
             few_shot_examples=few_shot_examples,
             base_rate=base_rate,
         )
+        cached_train_v_glm, _ = collect_llm_verbal_ratings(
+            glm_client,
+            ds_dataset,
+            cached_train_idx,
+            verbal_scale=VERBAL_SCALE,
+            max_workers=8,
+            enable_thinking=False,
+            few_shot_examples=few_shot_examples,
+            base_rate=base_rate,
+        )
         total_train_queries += int(len(cached_train_idx))
 
         parse_ds = _inspect_verbal_parse_quality(
@@ -462,18 +503,26 @@ def run_multi_teacher_sensitivity() -> dict:
         parse_hy4 = _inspect_verbal_parse_quality(
             hy4_client, ds_dataset, cached_train_idx, few_shot_examples, base_rate
         )
+        parse_glm = _inspect_verbal_parse_quality(
+            glm_client, ds_dataset, cached_train_idx, few_shot_examples, base_rate
+        )
         parse_qwen = _inspect_verbal_parse_quality(
             qwen_client, dataset, cached_train_idx, few_shot_examples, base_rate
         )
         teacher_diag = _domain_teacher_stats(
-            cached_train_v_qwen, cached_train_v_ds, cached_train_v_hy4, dataset.y[cached_train_idx]
+            cached_train_v_qwen,
+            cached_train_v_ds,
+            cached_train_v_hy4,
+            cached_train_v_glm,
+            dataset.y[cached_train_idx],
         )
 
         print(
             f"[{dataset.domain}] n_tr={len(cached_train_idx)} | DS JSON={parse_ds['json_valid_count']}/{parse_ds['n_cases']} "
             f"(fb={parse_ds['fallback_count']}) | Hy4 JSON={parse_hy4['json_valid_count']}/{parse_hy4['n_cases']} "
-            f"(fb={parse_hy4['fallback_count']}) | Teacher AUROC Qwen={teacher_diag['qwen4_auroc']:.3f}, "
-            f"DS={teacher_diag['deepseek_auroc']:.3f}, Hy4={teacher_diag['hy4_auroc']:.3f}"
+            f"(fb={parse_hy4['fallback_count']}) | GLM JSON={parse_glm['json_valid_count']}/{parse_glm['n_cases']} "
+            f"(fb={parse_glm['fallback_count']}) | Teacher AUROC Qwen={teacher_diag['qwen4_auroc']:.3f}, "
+            f"DS={teacher_diag['deepseek_auroc']:.3f}, Hy4={teacher_diag['hy4_auroc']:.3f}, GLM={teacher_diag['glm_auroc']:.3f}"
         )
 
         # Evaluate 10 seeds identically to sota_benchmark_v4_upgrades.run_part1_highpower_10seeds
@@ -483,6 +532,7 @@ def run_multi_teacher_sensitivity() -> dict:
             "Qwen4-35B-A3B": cached_train_v_qwen,
             "DeepSeek-V4.1-Flash": cached_train_v_ds,
             "Hy4-flash": cached_train_v_hy4,
+            "GLM-5.3-Flash": cached_train_v_glm,
         }
         regime_runs: dict[str, dict[str, list[dict[str, float]]]] = {
             rname: {"dz": [], "unified": [], "diag": []} for rname in regimes
@@ -583,9 +633,13 @@ def run_multi_teacher_sensitivity() -> dict:
         pairs = [
             ("deepseek_vs_qwen4", "DeepSeek-V4.1-Flash", "Qwen4-35B-A3B"),
             ("hy4_vs_qwen4", "Hy4-flash", "Qwen4-35B-A3B"),
+            ("glm_vs_qwen4", "GLM-5.3-Flash", "Qwen4-35B-A3B"),
             ("hy4_vs_deepseek", "Hy4-flash", "DeepSeek-V4.1-Flash"),
+            ("glm_vs_deepseek", "GLM-5.3-Flash", "DeepSeek-V4.1-Flash"),
+            ("glm_vs_hy4", "GLM-5.3-Flash", "Hy4-flash"),
             ("deepseek_vs_no_teacher", "DeepSeek-V4.1-Flash", "No-Teacher"),
             ("hy4_vs_no_teacher", "Hy4-flash", "No-Teacher"),
+            ("glm_vs_no_teacher", "GLM-5.3-Flash", "No-Teacher"),
             ("qwen4_vs_no_teacher", "Qwen4-35B-A3B", "No-Teacher"),
         ]
         metrics_spec = [
@@ -617,6 +671,7 @@ def run_multi_teacher_sensitivity() -> dict:
                     "Qwen4-35B-A3B": parse_qwen,
                     "DeepSeek-V4.1-Flash": parse_ds,
                     "Hy4-flash": parse_hy4,
+                    "GLM-5.3-Flash": parse_glm,
                 },
                 "teacher_diagnostics": teacher_diag,
                 "regimes": regime_agg,
@@ -629,37 +684,47 @@ def run_multi_teacher_sensitivity() -> dict:
             f"Uni AURC_t*: NoT={regime_agg['No-Teacher']['unified']['aurc_tstar']['mean']:.3f}, "
             f"Qwen4={regime_agg['Qwen4-35B-A3B']['unified']['aurc_tstar']['mean']:.3f}, "
             f"DS={regime_agg['DeepSeek-V4.1-Flash']['unified']['aurc_tstar']['mean']:.3f}, "
-            f"Hy4={regime_agg['Hy4-flash']['unified']['aurc_tstar']['mean']:.3f} | "
+            f"Hy4={regime_agg['Hy4-flash']['unified']['aurc_tstar']['mean']:.3f}, "
+            f"GLM={regime_agg['GLM-5.3-Flash']['unified']['aurc_tstar']['mean']:.3f} | "
             f"DZ AUROC: NoT={regime_agg['No-Teacher']['dz']['auroc']['mean']:.3f}, "
             f"Qwen4={regime_agg['Qwen4-35B-A3B']['dz']['auroc']['mean']:.3f}, "
             f"DS={regime_agg['DeepSeek-V4.1-Flash']['dz']['auroc']['mean']:.3f}, "
-            f"Hy4={regime_agg['Hy4-flash']['dz']['auroc']['mean']:.3f} ({time.time() - t0_dom:.1f}s)"
+            f"Hy4={regime_agg['Hy4-flash']['dz']['auroc']['mean']:.3f}, "
+            f"GLM={regime_agg['GLM-5.3-Flash']['dz']['auroc']['mean']:.3f} ({time.time() - t0_dom:.1f}s)"
         )
 
     qwen_after = qwen_client.cache_count()
     ds_after = ds_client.cache_count()
     hy4_after = hy4_client.cache_count()
+    glm_after = glm_client.cache_count()
     assert qwen_after == qwen_before == 1459, f"Primary Qwen4 cache modified: {qwen_before} -> {qwen_after}!"
     if ds_before == 370:
         assert ds_after == 370, f"Secondary DeepSeek cache modified: {ds_before} -> {ds_after}!"
+    if hy4_before == 370:
+        assert hy4_after == 370, f"Tertiary Hy4 cache modified: {hy4_before} -> {hy4_after}!"
 
     qwen_client.close()
     ds_client.close()
     hy4_client.close()
+    glm_client.close()
 
     payload = {
         "benchmark": "Multi-Teacher Sensitivity Audit (FARD v3, 10 seeds)",
         "primary_teacher": "Qwen4-35B-A3B",
         "secondary_teacher": ds_model,
         "tertiary_teacher": hy4_model,
+        "quaternary_teacher": glm_model,
         "secondary_endpoint": ds_base_url,
         "tertiary_endpoint": hy4_base_url,
+        "quaternary_endpoint": glm_base_url,
         "qwen_cache_path": str(qwen_client.cache_path),
         "qwen_cache_count": int(qwen_after),
         "deepseek_cache_path": str(ds_client.cache_path),
         "deepseek_cache_count": int(ds_after),
         "hy4_cache_path": str(hy4_client.cache_path),
         "hy4_cache_count": int(hy4_after),
+        "glm_cache_path": str(glm_client.cache_path),
+        "glm_cache_count": int(glm_after),
         "total_train_pool_cases": int(total_train_queries),
         "verified_qwen_matches_v4_json": bool(len(v4_ref_by_domain) == len(DOMAIN_CONFIGS)),
         "elapsed_total_sec": float(time.time() - t0_all),
@@ -670,17 +735,18 @@ def run_multi_teacher_sensitivity() -> dict:
 
 def _render_markdown(res: dict) -> str:
     lines = [
-        "# Multi-Teacher Sensitivity Audit: Qwen4-35B-A3B vs. DeepSeek-V4.1-Flash vs. Hy4-flash vs. No-Teacher",
+        "# Multi-Teacher Sensitivity Audit: Four LLM Families vs. No-Teacher",
         "",
         f"- Primary teacher cache (`{res['qwen_cache_path']}`): **{res['qwen_cache_count']}** entries (verified untouched).",
-        f"- Secondary teacher cache (`{res['deepseek_cache_path']}`): **{res['deepseek_cache_count']}** entries (`{res['secondary_teacher']}`, training pools only: 120 + 100 + 150 = 370 cases).",
-        f"- Tertiary teacher cache (`{res['hy4_cache_path']}`): **{res['hy4_cache_count']}** entries (`{res['tertiary_teacher']}`, training pools only: 120 + 100 + 150 = 370 cases).",
+        f"- Secondary teacher cache (`{res['deepseek_cache_path']}`): **{res['deepseek_cache_count']}** entries (`{res['secondary_teacher']}`, 370 training cases).",
+        f"- Tertiary teacher cache (`{res['hy4_cache_path']}`): **{res['hy4_cache_count']}** entries (`{res['tertiary_teacher']}`, 370 training cases).",
+        f"- Quaternary teacher cache (`{res['glm_cache_path']}`): **{res['glm_cache_count']}** entries (`{res['quaternary_teacher']}`, 370 training cases, native reasoning `max_tokens=2048`).",
         f"- Exact `sota_benchmark_v4.json` reproduction for Qwen4-35B-A3B: **{res['verified_qwen_matches_v4_json']}**.",
         f"- All measured counterfactual sensitivity checks (`cf_max_diff`): **0.0000** across every seed and teacher regime.",
         "",
         "## 1. Teacher Pool Quality & Inter-Teacher Agreement (Cached Training Pools)",
         "",
-        "| Domain | $n_{\\mathrm{pool}}$ | AUROC (Q4 / DS / Hy4) | Shrunk $\\hat{\\sigma}_{\\mathrm{llm}}^2$ (Q4 / DS / Hy4) | Spearman $r$ (DS-Q4 / Hy4-Q4 / Hy4-DS) | $\\pm 1$-Bin Match (DS-Q4 / Hy4-Q4 / Hy4-DS) | JSON OK / Fallbacks (DS ; Hy4) |",
+        "| Domain | $n_{\\mathrm{pool}}$ | AUROC (Q4 / DS / Hy4 / GLM) | Shrunk $\\hat{\\sigma}_{\\mathrm{llm}}^2$ (Q4 / DS / Hy4 / GLM) | Spearman vs Q4 (DS / Hy4 / GLM) | $\\pm 1$-Bin vs Q4 (DS / Hy4 / GLM) | JSON OK / Fallbacks (DS ; Hy4 ; GLM) |",
         "|---|---:|---|---|---|---|---|",
     ]
     for d in res["domains"]:
@@ -688,13 +754,16 @@ def _render_markdown(res: dict) -> str:
         ita = td["inter_teacher_agreement"]
         pq_ds = d["parse_quality"]["DeepSeek-V4.1-Flash"]
         pq_hy4 = d["parse_quality"]["Hy4-flash"]
+        pq_glm = d["parse_quality"]["GLM-5.3-Flash"]
         lines.append(
             f"| {d['domain']} | {td['n_train_pool']} | "
-            f"{td['qwen4_auroc']:.3f} / {td['deepseek_auroc']:.3f} / {td['hy4_auroc']:.3f} | "
-            f"{td['qwen4_sigma_llm_sq_shrunk']:.3f} / {td['deepseek_sigma_llm_sq_shrunk']:.3f} / {td['hy4_sigma_llm_sq_shrunk']:.3f} | "
-            f"{ita['deepseek_vs_qwen4']['spearman_r']:.3f} / {ita['hy4_vs_qwen4']['spearman_r']:.3f} / {ita['hy4_vs_deepseek']['spearman_r']:.3f} | "
-            f"{ita['deepseek_vs_qwen4']['within_1bin_agreement']:.1%} / {ita['hy4_vs_qwen4']['within_1bin_agreement']:.1%} / {ita['hy4_vs_deepseek']['within_1bin_agreement']:.1%} | "
-            f"{pq_ds['json_valid_count']}/{pq_ds['n_cases']} ({pq_ds['fallback_count']}) ; {pq_hy4['json_valid_count']}/{pq_hy4['n_cases']} ({pq_hy4['fallback_count']}) |"
+            f"{td['qwen4_auroc']:.3f} / {td['deepseek_auroc']:.3f} / {td['hy4_auroc']:.3f} / {td['glm_auroc']:.3f} | "
+            f"{td['qwen4_sigma_llm_sq_shrunk']:.3f} / {td['deepseek_sigma_llm_sq_shrunk']:.3f} / {td['hy4_sigma_llm_sq_shrunk']:.3f} / {td['glm_sigma_llm_sq_shrunk']:.3f} | "
+            f"{ita['deepseek_vs_qwen4']['spearman_r']:.3f} / {ita['hy4_vs_qwen4']['spearman_r']:.3f} / {ita['glm_vs_qwen4']['spearman_r']:.3f} | "
+            f"{ita['deepseek_vs_qwen4']['within_1bin_agreement']:.1%} / {ita['hy4_vs_qwen4']['within_1bin_agreement']:.1%} / {ita['glm_vs_qwen4']['within_1bin_agreement']:.1%} | "
+            f"{pq_ds['json_valid_count']}/{pq_ds['n_cases']} ({pq_ds['fallback_count']}) ; "
+            f"{pq_hy4['json_valid_count']}/{pq_hy4['n_cases']} ({pq_hy4['fallback_count']}) ; "
+            f"{pq_glm['json_valid_count']}/{pq_glm['n_cases']} ({pq_glm['fallback_count']}) |"
         )
 
     lines.extend([
@@ -706,7 +775,7 @@ def _render_markdown(res: dict) -> str:
     ])
     for d in res["domains"]:
         for branch_key, branch_lbl in [("unified", "Unified"), ("dz", "Direct-Zero")]:
-            for rname in ["No-Teacher", "Qwen4-35B-A3B", "DeepSeek-V4.1-Flash", "Hy4-flash"]:
+            for rname in ["No-Teacher", "Qwen4-35B-A3B", "DeepSeek-V4.1-Flash", "Hy4-flash", "GLM-5.3-Flash"]:
                 reg = d["regimes"][rname]
                 diag = reg["diagnostics"]
                 m = reg[branch_key]
@@ -732,9 +801,13 @@ def _render_markdown(res: dict) -> str:
         for pair_id, pair_lbl in [
             ("deepseek_vs_qwen4", "DeepSeek vs Qwen4"),
             ("hy4_vs_qwen4", "Hy4 vs Qwen4"),
+            ("glm_vs_qwen4", "GLM vs Qwen4"),
             ("hy4_vs_deepseek", "Hy4 vs DeepSeek"),
+            ("glm_vs_deepseek", "GLM vs DeepSeek"),
+            ("glm_vs_hy4", "GLM vs Hy4"),
             ("deepseek_vs_no_teacher", "DeepSeek vs No-Teacher"),
             ("hy4_vs_no_teacher", "Hy4 vs No-Teacher"),
+            ("glm_vs_no_teacher", "GLM vs No-Teacher"),
             ("qwen4_vs_no_teacher", "Qwen4 vs No-Teacher"),
         ]:
             for branch_key, branch_lbl in [("unified", "Unified"), ("dz", "Direct-Zero")]:
