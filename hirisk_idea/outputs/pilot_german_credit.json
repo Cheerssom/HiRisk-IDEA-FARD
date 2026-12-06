@@ -1,0 +1,187 @@
+{
+  "dataset": "german_credit",
+  "domain": "Finance",
+  "model_name": "Qwen4-35B-A3B",
+  "n_train": 120,
+  "n_cal": 160,
+  "n_test": 150,
+  "primary_sensitive_col": "is_female_or_divorced",
+  "cache_entries": 510,
+  "calibrated_verbal_centers": [
+    0.0406,
+    0.0716,
+    0.1807,
+    0.3659,
+    0.3809,
+    0.4993,
+    0.6799
+  ],
+  "counterfactual_flip_max_diff": {
+    "vanilla_zero": 0.0,
+    "hirisk_ortho": 0.0
+  },
+  "models": {
+    "LogisticRegression (Supervised)": {
+      "accuracy": 0.7066666666666667,
+      "macro_f1": 0.6413823081938709,
+      "auroc": 0.7185185185185186,
+      "ece": 0.10207295108631152,
+      "brier": 0.19295345027267607,
+      "dpd": 0.15032679738562094,
+      "eod": 0.10714285714285715,
+      "fpr_gap": 0.10666666666666666,
+      "proxy_leakage": 0.21980258649328702
+    },
+    "BlackBox LLM (Qwen4-35B-A3B)": {
+      "accuracy": 0.5,
+      "macro_f1": 0.4989087345775244,
+      "auroc": 0.6405291005291005,
+      "ece": 0.3036000000000001,
+      "brier": 0.29765600000000003,
+      "dpd": 0.08674985145573388,
+      "eod": 0.1266666666666667,
+      "fpr_gap": 0.1266666666666667,
+      "proxy_leakage": 0.14122785659890896
+    },
+    "Vanilla IDEA (Raw)": {
+      "accuracy": 0.6933333333333334,
+      "macro_f1": 0.4950234192037471,
+      "auroc": 0.6686772486772488,
+      "ece": 0.06769465349281398,
+      "brier": 0.19744805856739603,
+      "dpd": 0.06714200831847891,
+      "eod": 0.060000000000000005,
+      "fpr_gap": 0.060000000000000005,
+      "proxy_leakage": 0.21780416642074554
+    },
+    "Vanilla IDEA + Direct Zero": {
+      "accuracy": 0.6933333333333334,
+      "macro_f1": 0.48057813911472447,
+      "auroc": 0.6655026455026455,
+      "ece": 0.044277213097432155,
+      "brier": 0.19791200584181734,
+      "dpd": 0.0576351752822341,
+      "eod": 0.10119047619047619,
+      "fpr_gap": 0.026666666666666665,
+      "proxy_leakage": 0.16568043002701263
+    },
+    "HiRisk-IDEA (Mixed Raw)": {
+      "accuracy": 0.76,
+      "macro_f1": 0.657707910750507,
+      "auroc": 0.7305820105820104,
+      "ece": 0.09277339303143814,
+      "brier": 0.17932535683954148,
+      "dpd": 0.03505644682115272,
+      "eod": 0.041666666666666685,
+      "fpr_gap": 0.0,
+      "proxy_leakage": 0.16592367461536267
+    },
+    "HiRisk-IDEA + Ortho Debias": {
+      "accuracy": 0.76,
+      "macro_f1": 0.657707910750507,
+      "auroc": 0.7261375661375662,
+      "ece": 0.08329948041726846,
+      "brier": 0.17981218032986152,
+      "dpd": 0.03505644682115272,
+      "eod": 0.041666666666666685,
+      "fpr_gap": 0.0,
+      "proxy_leakage": 0.13078264918649127
+    }
+  },
+  "conformal_gates": {
+    "alpha_0.10": {
+      "alpha": 0.1,
+      "q_hat": 0.6504651174878306,
+      "conformal_coverage": 0.8933333333333333,
+      "abstain_rate": 0.41333333333333333,
+      "accepted_rate": 0.5866666666666667,
+      "base_accuracy": 0.76,
+      "selective_accuracy": 0.8181818181818182,
+      "aurc": 0.153379662630719
+    },
+    "alpha_0.15": {
+      "alpha": 0.15,
+      "q_hat": 0.6100482093017048,
+      "conformal_coverage": 0.86,
+      "abstain_rate": 0.29333333333333333,
+      "accepted_rate": 0.7066666666666667,
+      "base_accuracy": 0.76,
+      "selective_accuracy": 0.8018867924528302,
+      "aurc": 0.153379662630719
+    }
+  },
+  "top_weights_hirisk_raw": {
+    "main_effects": [
+      [
+        "short_employment",
+        0.42069592394536387
+      ],
+      [
+        "low_savings",
+        0.36052324555725174
+      ],
+      [
+        "no_checking_account",
+        -0.3566738929988078
+      ],
+      [
+        "duration__lin",
+        0.17404704024048626
+      ],
+      [
+        "has_negative_checking",
+        0.1353040641664777
+      ],
+      [
+        "rents_housing",
+        0.1310058791675846
+      ],
+      [
+        "duration__knot_0",
+        0.1100916985413957
+      ],
+      [
+        "credit_amount__lin",
+        0.08675683587125625
+      ]
+    ],
+    "interactions": []
+  },
+  "top_weights_hirisk_ortho": {
+    "main_effects": [
+      [
+        "short_employment",
+        0.42387127794979595
+      ],
+      [
+        "no_checking_account",
+        -0.36190558446824234
+      ],
+      [
+        "low_savings",
+        0.3610818709989984
+      ],
+      [
+        "duration__lin",
+        0.17557082338374383
+      ],
+      [
+        "rents_housing",
+        0.1437847668265272
+      ],
+      [
+        "has_negative_checking",
+        0.1367318564323472
+      ],
+      [
+        "duration__knot_0",
+        0.11068188598044977
+      ],
+      [
+        "credit_amount__lin",
+        0.08402532282287346
+      ]
+    ],
+    "interactions": []
+  }
+}

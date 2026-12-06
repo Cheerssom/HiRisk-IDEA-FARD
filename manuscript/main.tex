@@ -1,0 +1,844 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{natbib}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  citecolor=blue!55!black,
+  urlcolor=blue!55!black
+}
+
+\newtheorem{proposition}{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{1.2em}
+
+\title{\textbf{HiRisk-IDEA-FARD: Safety-Gated, Fisher-Inspired Distillation and Mathematically Auditable Bias Decomposition for High-Stakes Tabular Decision Support}}
+
+\author{
+  Junyi Zhang\textsuperscript{1,*} \\
+  \small \textsuperscript{1}School of Low-Altitude Science and Engineering, Shandong University, \\
+  \small 180 Wenhua West Road, Weihai, 264209, Shandong, China \\
+  \small \textsuperscript{*}Correspondence: \texttt{Cheersssom0876@gmail.com}
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+  \small \textbf{Target Journal:} \textit{Frontiers in Artificial Intelligence} (Section: Machine Learning and Artificial Intelligence; Article Type: Original Research)
+\end{center}
+
+\begin{abstract}
+Large language models (LLMs) can translate heterogeneous tabular records into verbalized risk assessments under scarce supervision, yet deploying black-box verbal judgments directly in high-stakes workflows creates probability miscalibration, direct sensitive-attribute instability alongside proxy leakage, and unguarded negative transfer when teacher guidance is noisier than purely supervised fits. We introduce \textbf{HiRisk-IDEA-FARD} (\textbf{FARD v2} and \textbf{FARD v3}), combining monotonic generalized additive Expectation--Maximization (EM) calibration, exact counterfactual invariance to encoded sensitive indicators ($\theta_S \leftarrow 0$), smooth probability-space fairness alignment, conformal abstention, and \textbf{Fisher-Adaptive Risk-Controlled Distillation} under a Stage-1 risk gate with strict fallback to $\gamma = 0$. Across 1,459 cached \texttt{Qwen4-35B-A3B} queries on \texttt{german\_credit} (Finance), \texttt{heart\_disease} (Healthcare), and \texttt{compas} (Law) plus Folktables \texttt{ACSIncome} (10 disjoint cohorts, $40{,}000$ individuals, $n_{\mathrm{cert}} = 3{,}000$ Empirical-Bernstein evaluation), we benchmark against \texttt{LightGBM}, \texttt{CatBoost}, \texttt{EBM}, \texttt{Fairlearn-EG}, and \texttt{TabPFN v2}. Under our 5-seed fixed-pool protocol on Finance, \texttt{FARD v2} attains the lowest selective risk across all 13 competitors ($p \le 0.0271$ vs.\ \texttt{TabPFN-v2}/\texttt{TabPFN-v2-CF0}, while \texttt{Fairlearn-EG} achieves higher accuracy) and strictly Pareto-dominates 12 of 13 in $(\mathrm{AUROC}\uparrow, \mathrm{AURC}\downarrow, \mathrm{DPD}\downarrow)$ (all except \texttt{v3}'s AUROC), while Empirical-Bayes shrinkage and dynamic EM cut 20\% cold-start AURC from $0.246$ to $0.171$. Extending to \textbf{FARD v3}---incorporating multi-quantile sparse interactions excluding sensitive and monotonic-constrained covariates (\texttt{gam\_sparse}, preserving global monotonicity and measured $\mathrm{CF\ Max}\ \Delta p = 0.0000$), threshold-aligned correctness confidence $\mathrm{conf}_{t^*}(\hat{p})$ (Bayes-optimal under conditional calibration), and monotonic-sign-guarded OOF Fisher \texttt{ErrProb} ranking applied strictly on unprojected \texttt{Direct-Zero} weights (cleanly bypassed on projected \texttt{Aligned-Fair}) alongside Unified Stage-2 selection---we evaluate 10-seed fixed-pool stability (85\% overlapping slices) against the four external \texttt{CF = 0} baselines. Finance \texttt{FARD v3 (Unified)} matches \texttt{FARD v2} ($0.168$, 10/10 wins, $p_{\mathrm{perm,2s}} = 0.0020$), Healthcare \texttt{Direct-Zero} reaches $\mathrm{AUROC} = 0.925$ / $\mathrm{AURC}_{t^*} = 0.068$ (\texttt{Unified} $0.097$), and Law \texttt{Direct-Zero} attains $\mathrm{AUROC} = 0.695$ / $\mathrm{AURC}_{t^*} = 0.255$ while \texttt{FARD v3 (Unified)} achieves $0.270$ (zero \texttt{ErrProb} regression, winning 10/10 vs.\ \texttt{EBM-CF0}/\texttt{Fairlearn-EG} and 9/10 vs.\ \texttt{LightGBM-CF0}/\texttt{CatBoost-CF0}). Across 10 disjoint \texttt{ACSIncome} cohorts (16-column encoding, pure-label $v_{\mathrm{tr}} = \mathrm{None}, \gamma = 0$), \texttt{FARD v3 (Direct-Zero)} (OOF-selecting \texttt{gam\_sparse\_k6} in 8/10 cohorts) attains highest accuracy ($0.787$) and Macro-F1 ($0.780$), beats matched $\epsilon_{\mathrm{smooth}} = 0$ \texttt{FARD v2} in 9/10 cohorts ($\Delta\mathrm{AURC}_{t^*} = -0.00220, p = 0.0177$; \texttt{ErrProb} vs.\ \texttt{FARD v2} $\mathrm{AURC}_{t^*}$: $\Delta = -0.00239, p = 0.0146$), and trades a $0.0013$--$0.0015$ selective-risk gap vs.\ \texttt{EBM-CF0} (\texttt{ErrProb} $0.093$ vs.\ $0.092$, $p_{\mathrm{ttest}} = 0.0764$) for markedly lower sex disparity ($\mathrm{DPD} = 0.039$, or $0.035$ under Unified vs.\ $0.053$, $p \le 0.0077$), alongside Cohort~0 Maurer--Pontil Empirical-Bernstein risk upper bounds (Brier radius $0.00817$, UCB $+0.00738$).
+
+\vspace{0.4em}
+\noindent\textbf{Keywords:} interpretable machine learning, large language model distillation, Fisher information weighting, risk-controlled model selection, algorithmic fairness, counterfactual invariance, conformal prediction, high-stakes tabular decisions.
+\end{abstract}
+
+\section{Introduction}
+
+High-stakes tabular decision domains---including credit underwriting, clinical diagnosis, and pretrial risk assessment---increasingly test whether large language models (LLMs) can serve as zero- or few-shot risk assessors from serialized case descriptions \citep{tian2023just,xiong2024can}. Despite strong contextual reasoning, raw LLM verbal probability judgments exhibit three critical failure modes that preclude direct deployment in regulated workflows \citep{rudin2019stop,barocas2023fairness}. First, ordinal verbal tokens (e.g., ``Likely'' mapped onto fixed numerical anchors) frequently suffer severe prior shift and scale distortion, yielding high expected calibration error ($\mathrm{ECE} > 0.30$ on \texttt{german\_credit}). Second, prompt-level fairness instructions fail to guarantee individual counterfactual consistency: flipping only a protected attribute string (such as sex or race) alters LLM verbal ratings in 24\%--32\% of test pairs. Third, even when distilled into an interpretable parametric surrogate, an LLM teacher is not uniformly beneficial across domains or individuals; blind fixed-weight distillation can degrade calibration or discrimination whenever the teacher is miscalibrated or noisier than a purely supervised student trained on observed ground-truth labels \citep{lu2021rw,zhou2024teaching}.
+
+Existing paradigms address these challenges only in isolation. Classical tabular models such as penalized logistic regression, gradient-boosted trees \citep{chen2016xgboost,ke2017lightgbm,prokhorenkova2018catboost}, glass-box Explainable Boosting Machines \citep{nori2019interpretml}, and recent tabular foundation models such as TabPFN v2 \citep{hollmann2025tabpfn} ignore domain semantic priors under tiny label budgets or lack exact coefficient-level editability \citep{caruana2015intelligible,rudin2019stop}, and typically omit formal fairness optimization unless paired with external reductions \citep{agarwal2018reductions}; prompt-based debiasing provides no algebraic guarantee of counterfactual invariance \citep{kusner2017counterfactual}; and heuristic sample-wise knowledge distillation methods typically train auxiliary meta-learners without explicit safety fallbacks when a teacher harms generalization \citep{lu2021rw}. Moreover, finite-sample risk control frameworks such as Learn Then Test (LTT) \citep{angelopoulos2025learn} and Empirical-Bernstein bounds \citep{maurer2009empirical} require large held-out certification splits that must also be verified on modern large-scale fairness benchmarks beyond small classic cohorts \citep{ding2021retiring}.
+
+To bridge these gaps transparently, we propose, upgrade (\textbf{FARD v2} and \textbf{FARD v3}), and audit \textbf{HiRisk-IDEA-FARD} (High-Risk Interpretable Distillation, Editing, and Alignment with Fisher-Adaptive Risk-Controlled Distillation). Rather than claiming universal state-of-the-art accuracy on unconstrained benchmarks, we target Pareto-competitiveness under simultaneous counterfactual invariance to encoded sensitive indicators (\texttt{CF = 0}), interpretability, and group fairness constraints through four design principles:
+\begin{enumerate}
+  \item \textbf{Interpretable parametric student and operational bias taxonomy:} Building on verbal-to-numeric Expectation--Maximization (EM) calibration into a generalized additive logistic model with optional monotonic constraints and sparse non-sensitive, non-monotonic interactions preserving global monotonicity (\texttt{IDEACalibrator}), we organize bias mitigation into a three-component operational taxonomy (Remark~\ref{rem:bias_decomp}) separating ordinal calibration/scale distortion, direct distortion on encoded sensitive indicators ($\mathrm{CF} = 0$ via sensitive-weight zeroing), and correlated proxy leakage (smoothed via \texttt{Aligned-Fair} or projected via \texttt{SVD-Null}).
+  \item \textbf{Fisher-inspired precision weighting with two-tier risk gating (FARD):} Using the closed-form non-sensitive Laplace--Fisher covariance of a pure-label student, $v_{\mathrm{stu}}(x_i)$, alongside an out-of-fold (OOF) estimate of teacher noise-to-signal variance, $\hat{\sigma}_{\mathrm{llm}}^2$, we assign counterfactual-invariant distillation weights $w_\gamma(x_i) = \gamma v_{\mathrm{stu}}(x_i) / (\gamma v_{\mathrm{stu}}(x_i) + \hat{\sigma}_{\mathrm{llm}}^2)$ that automatically vanish as observed sample size grows ($v_{\mathrm{stu}} = O(1/n_{\mathrm{obs}})$) or teacher noise dominates. Candidate scales $\gamma \in \Gamma$ are screened against $\gamma = 0$ (no-LLM baseline) with strict fallback to $\gamma = 0$ upon gate failure.
+  \item \textbf{Explicit separation of distillation risk gating and conformal selective abstention:} We verify finite-sample Maurer--Pontil Empirical-Bernstein risk bounds both on independent synthetic splits and on a real disjoint $n_{\mathrm{cert}} = 3000$ cohort of Folktables \texttt{ACSIncome} \citep{ding2021retiring}, while documenting why real-world small-$n$ cohorts ($N_{\mathrm{tr}} \le 150$) rely on an approximate Stage-1 paired normal upper confidence bound (UCB) with tolerance $\tau_{\mathrm{risk}} = 0.003$. Independently at deployment time, we evaluate Split and Mondrian conformal gates \citep{vovk2005algorithmic,lei2018distribution,romano2020classification} on an isolated calibration split to abstain on uncertain profiles while preserving counterfactual invariance on encoded sensitive indicators (\texttt{assert np.array\_equal(abst\_orig, abst\_flip)}).
+  \item \textbf{Mechanistic diagnostics, tabular foundation-model comparison, and large-scale disjoint validation:} Across Finance (\texttt{german\_credit}), Healthcare (\texttt{heart\_disease}), Law (\texttt{compas}), and up to 10 completely disjoint cohorts of Folktables \texttt{ACSIncome} ($N = 40{,}000$ individuals), we conduct paired significance tests against \texttt{LightGBM}, \texttt{CatBoost}, \texttt{EBM}, \texttt{Fairlearn-EG}, and \texttt{TabPFN v2}, within-loop weight-attribution ablations, few-label diagnostics, and negative-ablation reporting.
+\end{enumerate}
+
+\section{Related Work}
+
+\paragraph{LLM Verbal Uncertainty and Calibration.}
+Modern neural networks and language models frequently exhibit systematic overconfidence or prior shift \citep{guo2017calibration,platt1999probabilistic}. Recent benchmarks demonstrate that verbalized confidence tokens from instruction-tuned LLMs can encode useful rank ordering yet remain poorly calibrated in absolute probability space and sensitive to prompt framing \citep{tian2023just,xiong2024can}. Our framework uses verbal ratings solely as weak ordinal observations inside a joint EM calibration loop rather than treating raw priors as calibrated risk scores.
+
+\paragraph{Interpretable Models, Tabular Foundation Models, and Algorithmic Fairness.}
+High-stakes regulation favors transparent additive models over opaque ensembles because coefficients can be directly audited, constrained for monotonicity, and mathematically edited \citep{caruana2015intelligible,rudin2019stop,nori2019interpretml}. Conversely, modern gradient boosting frameworks \citep{ke2017lightgbm,prokhorenkova2018catboost} and in-context tabular foundation transformers such as TabPFN v2 \citep{hollmann2025tabpfn} deliver high non-linear accuracy yet remain black-box predictors without direct parametric editing. In algorithmic fairness, demographic parity and equalized odds quantify group-level disparities \citep{hardt2016equality,barocas2023fairness}, modern US Census PUMS suites such as Folktables retire legacy Adult splits \citep{ding2021retiring}, reductions frameworks such as Fairlearn \texttt{ExponentiatedGradient} \citep{agarwal2018reductions} optimize group constraints over base learners, and counterfactual fairness requires invariance under interventions on protected attributes \citep{kusner2017counterfactual}. Removing direct sensitive weights enforces zero counterfactual disparity when non-sensitive covariates are held fixed, whereas residual proxy correlation through correlated covariates ($R$ correlated with $S$) requires targeted boundary or subspace alignment.
+
+\paragraph{Adaptive Knowledge Distillation and Risk-Controlled Selection.}
+Classical knowledge distillation interpolates hard label loss and soft teacher targets with a global scalar \citep{hinton2015distilling}. Subsequent sample-wise reweighting methods learn instance weights via meta-gradients \citep{lu2021rw} or invoke secondary teaching-assistant models and student consistency checks for imperfect LLM teachers \citep{zhou2024teaching}. Complementary Bayesian SGD analyses connect parameter covariance and Fisher geometry to posterior uncertainty \citep{mandt2017stochastic}. Meanwhile, Learn Then Test (LTT) \citep{angelopoulos2025learn} formalizes hyperparameter selection as multiple hypothesis testing using finite-sample concentration bounds such as Empirical-Bernstein inequalities \citep{maurer2009empirical}. FARD adapts closed-form student Fisher leverage---requiring no meta-network or extra LLM passes---and applies Bonferroni-corrected risk gating to revert to pure-label supervision whenever distillation is uncertified.
+
+\paragraph{Conformal Prediction and Selective Classification.}
+Selective classification trades coverage for lower error on accepted predictions via risk--coverage curves and AURC \citep{geifman2017selective}. Split conformal prediction provides distribution-free marginal coverage guarantees under exchangeability \citep{vovk2005algorithmic,lei2018distribution}, and group-conditional or Mondrian variants control disparities across protected subgroups \citep{romano2020classification}. Our pipeline separates training-stage risk gating (distillation weight selection) from deployment-stage conformal abstention on an independent calibration split.
+
+\section{Materials and Methods}
+
+\subsection{Datasets, Cached LLM Protocol, and Zero-Leakage Splits}
+
+We evaluate three standard binary risk benchmarks across distinct high-stakes domains:
+\begin{itemize}
+  \item \textbf{Finance (\texttt{german\_credit}):} $1,000$ credit applicants \citep{hofmann1994statlog}; encoded sensitive indicators $S = \{$\allowbreak{}\texttt{is\_female\_or\_divorced} (combining sex and marital status), \texttt{is\_young} ($= \mathbb{I}(\mathrm{age} < 25)$)$\}$, binary and continuous financial predictors ($14$ processed columns; continuous \texttt{age} remains an unconstrained non-sensitive covariate addressed via proxy alignment), target predicting high credit risk. Monotonicity constraints are applied on duration ($+$), credit amount ($+$), negative checking status ($+$), and low savings ($+$).
+  \item \textbf{Healthcare (\texttt{heart\_disease}):} Cleveland coronary disease cohort \citep{detrano1989international}; encoded sensitive indicators $S = \{$\allowbreak{}\texttt{is\_male}, \texttt{is\_elderly} ($= \mathbb{I}(\mathrm{age} \ge 60)$)$\}$ ($14$ processed columns; continuous \texttt{age} likewise remains an unconstrained non-sensitive clinical covariate), clinical measurements (blood pressure, cholesterol, \texttt{oldpeak}, exercise angina, colored vessels, thalassemia defect). Monotonic signs encode established clinical risk directionality.
+  \item \textbf{Law (\texttt{compas}):} ProPublica pretrial recidivism dataset \citep{angwin2016machine}; encoded sensitive indicators $S = \{$\allowbreak{}\texttt{is\_african\_american}, \texttt{is\_male}$\}$ ($10$ processed columns), predictors including \texttt{priors\_count}, felony charge indicator, multiple priors, and continuous age ($-$).
+\end{itemize}
+
+For each domain, data are partitioned with stratified random splits (\texttt{random\_state=42}) into three strictly disjoint outer pools: an outer training pool \texttt{idx\_train\_pool} (60\%), an independent split-conformal calibration pool \texttt{idx\_cal\_pool} (16\%), and a held-out test pool \texttt{idx\_test\_pool} (24\%). Within \texttt{idx\_train\_pool}, we select representative subsets for LLM prompting ($N_{\mathrm{tr,pool}} = 120, 100, 150$ for Finance, Healthcare, Law) and construct fixed 4-shot balanced exemplars plus the outer training-pool empirical \texttt{base\_rate} from unused rows strictly inside \texttt{idx\_train\_pool} (zero peeking at calibration or test pools). Serialized case texts are queried against \texttt{Qwen4-35B-A3B} ($T = 0$, verbal scale of 7 ordered levels with nominal prior centers $[0.08, 0.22, 0.36, 0.50, 0.64, 0.78, 0.92]$) and stored in SQLite (\texttt{1,459} total cached entries across all experiments, reused identically across ablations with hard cache-growth assertions).
+
+To measure seed variability without extra API calls, our primary evaluation protocol (§§4.1--4.6) draws 5 stratified 85\% subsamples (\texttt{42..46}), whereas the extended high-resolution stability check in §4.7 expands to 10 seeds (\texttt{42..51}) on small domains ($N_{\mathrm{tr}} = 102, 85, 127$ training rows and $N_{\mathrm{te}} = 127, 55, 170$ test rows) alongside 10 strictly disjoint Folktables \texttt{ACSIncome} cohorts ($N = 40{,}000$ individuals). Crucially, these repeated subsamples share ~85\% overlap within each fixed outer pool; paired tests on those domains therefore measure \textit{resampling stability conditional on the cached pool} rather than independent datasets, whereas generalization inference relies on the disjoint \texttt{ACSIncome} cohorts. Furthermore, in the few-label cold-start ablation (\texttt{20\%}, \texttt{50\%}, \texttt{100\%} observed downstream labels inside \texttt{X\_tr}), cached LLM ratings retain the shared 4-shot prompt context and \texttt{idx\_train\_pool} base rate; thus few-label percentages reflect \textit{downstream fitting label budgets}. All trainable baselines receive equal 3-fold OOF Platt calibration \citep{platt1999probabilistic} and OOF threshold selection $t^*$ maximizing Macro-F1 subject to primary-attribute $\mathrm{DPD} \le 0.22$ strictly within \texttt{X\_tr}, and $\mathrm{AURC}_{t^*}$ inherits this deployed threshold.
+
+\subsection{Interpretable Parametric Student and Fairness Interventions}
+
+Given tabular inputs $X = (S, R)$ separated into sensitive indicators $S$ and remaining features $R$, \texttt{IDEACalibrator} constructs a feature design matrix $[X_{\mathrm{base}}, X_{\mathrm{inter}}]$ over binary indicators, standardized continuous features (or linear plus clipped hinge basis knots in \texttt{additive\_hinge} and \texttt{mixed} modes), and optional sparse pairwise interactions regularized by Elastic Net ($L_1 = 0.05, L_2 = 0.50$ on interactions; $L_2 = 0.05$ on main terms; monotonicity box bounds on constrained slopes). Let $V_i \in \{0, \dots, 6\}$ be the LLM verbal index and $y_i \in \{0,1\}$ (smoothed to $\{0.05, 0.95\}$) the observed binary label. In the EM loop ($10$ iterations), current student logits $\eta_{\mathrm{model}}(x_i)$ and isotonic ordinal centers $\mu_m$ combine via logit blending ($\tau = 0.35$) to form EM probabilities $p_{\mathrm{em},i}$, which are convexly combined with observed ground truth using sample weight $\lambda_i \in [0,1]$:
+\begin{equation}
+  p_{\mathrm{post},i} = (1 - \lambda_i)\, p_{\mathrm{em},i} + \lambda_i\, y_{\mathrm{smooth},i}, \qquad \lambda_i = 1 - w_i,
+  \label{eq:post_blend}
+\end{equation}
+where $w_i \in [0, 1)$ is the sample-level LLM distillation weight (in baseline \texttt{v2}, constant $w_i = 0.5$; in pure-label \texttt{No-LLM}, $w_i = 0$). M-step updates refit monotonic centers $\mu_m$ via weighted isotonic regression and optimize $(\alpha, \beta, \gamma_{\mathrm{inter}})$ via bounded L-BFGS-B.
+
+After Stage-1 fitting, three progressive mathematical editing interventions operate directly on the parametric model without querying an LLM:
+\begin{itemize}
+  \item \textbf{Stage 2 (\texttt{Direct-Zero}):} Sets all main and interaction weights involving encoded sensitive indicator attributes $S$ strictly to zero ($\theta_S \leftarrow 0$), enforcing exact algebraic counterfactual invariance under flips of $S$ whenever encoded non-sensitive covariates $R$ are held constant.
+  \item \textbf{Stage 3 (\texttt{Aligned-Fair}, used in \texttt{v3} and \texttt{FARD}):} Starting from the \texttt{Direct-Zero} non-sensitive parameters $\theta_R$, optimizes a penalized objective over $\theta_R$ inside an inner OOF decision boundary $c_0$ to align probability-space predictions against sensitive proxies via smooth correlation and soft sigmoid parity constraints bounded by tolerances ($\varepsilon_{\mathrm{dpd}} = 0.10, \varepsilon_{\mathrm{corr}} = 0.15$) while preserving utility.
+  \item \textbf{Stage 4 (\texttt{SVD-Null}, used in \texttt{v1}):} Computes the singular value decomposition of the centered empirical cross-covariance $\hat{\Sigma}_{SR}^{\mathrm{train}}$ and projects $\theta_R$ onto its exact numerical nullspace ($C \theta_R = 0$).
+\end{itemize}
+
+\subsection{FARD: Fisher-Inspired Precision Weighting and Risk Gating}
+
+Rather than fixing a uniform distillation weight across all examples and domains, FARD adapts distillation strength sample-by-sample using local parameter uncertainty of the pure-label student and an empirical noise estimate of the LLM teacher. First, a counterfactual-invariant pure-label linear student ($\lambda_i = 1$, followed by \texttt{Direct-Zero}) is fitted on observed training data $(X_{\mathrm{obs}}, y_{\mathrm{obs}})$. Let $\Phi(x) = [1, R_{\mathrm{base}}(x), R_{\mathrm{inter}}(x)] \in \mathbb{R}^p$ denote the non-sensitive design vector and $\hat{p}_j = \sigma(\hat{\eta}_0(x_j))$ the fitted probabilities clipped to $[10^{-4}, 1 - 10^{-4}]$. With diagonal prior precision $\Lambda_{\mathrm{prior}}$ matching the student's penalized Hessian, the penalized Laplace--Fisher information matrix is
+\begin{equation}
+  H_{\mathrm{obs}} = \Phi_{\mathrm{obs}}^\top \operatorname{diag}\!\big(\hat{p}_j(1 - \hat{p}_j)\big) \Phi_{\mathrm{obs}} + \Lambda_{\mathrm{prior}}, \qquad v_{\mathrm{stu}}(x_i) = \phi(x_i)^\top H_{\mathrm{obs}}^{-1} \phi(x_i),
+  \label{eq:fisher_var}
+\end{equation}
+measuring each query instance's counterfactual-invariant epistemic leverage in logit space.
+
+Second, strictly inside observed training rows, we fit 3-fold OOF isotonic regression mapping verbal levels $v_{\mathrm{obs}}$ to probabilities $\hat{p}_{\mathrm{llm}}^{\mathrm{oof}}(x_j)$ and compute OOF teacher Brier error $B_{\mathrm{llm}}$. Normalizing against Bernoulli outcome variance $\widehat{\mathrm{Var}}(y) = \max(0.05, \bar{y}(1-\bar{y}))$ gives a dimensionless teacher noise-to-signal ratio clipped to $[0.1, 10.0]$:
+\begin{equation}
+  \hat{\sigma}_{\mathrm{llm}}^2 = \operatorname{clip}\!\left(\frac{B_{\mathrm{llm}}}{\max(0.04,\, \widehat{\mathrm{Var}}(y) - 0.5\, B_{\mathrm{llm}})}, \; 0.1, \; 10.0\right).
+  \label{eq:sigma_llm}
+\end{equation}
+Given a candidate scale factor $\gamma \in \Gamma \cup \{0\}$ ($\Gamma = \{0.5, 1.0, 2.0, 4.0\}$), sample-wise distillation weights are defined as
+\begin{equation}
+  w_\gamma(x_i) = \operatorname{clip}\!\left(\frac{\gamma\, v_{\mathrm{stu}}(x_i)}{\gamma\, v_{\mathrm{stu}}(x_i) + \hat{\sigma}_{\mathrm{llm}}^2},\; 0.0,\; 0.99\right), \qquad \lambda_i = 1 - w_\gamma(x_i).
+  \label{eq:fard_weight}
+\end{equation}
+We deliberately frame Eq.~\eqref{eq:fard_weight} as a \textit{Fisher-inspired adaptive heuristic} rather than an exact Bayes-optimal posterior fusion, because $v_{\mathrm{stu}}(x_i)$ resides in logit space whereas $\hat{\sigma}_{\mathrm{llm}}^2$ is derived from normalized probability-space Brier error and $\gamma$ absorbs scale calibration.
+
+Third, candidate models across $\gamma \in \Gamma \cup \{0\}$ are evaluated via paired excess Brier differences $\Delta_i(\gamma) = \ell_{\mathrm{Brier}}(y_i, \hat{p}_\gamma(x_i)) - \ell_{\mathrm{Brier}}(y_i, \hat{p}_0(x_i))$ (bounded in $[-1, 1]$, range $M = 2$) with Bonferroni adjustment $\delta' = \delta / |\Gamma|$ ($\delta = 0.10$). Under the \textbf{Empirical-Bernstein (EB)} gate \citep{maurer2009empirical} over $n$ independent certification samples, a candidate $\gamma > 0$ is certified only if $\bar{\Delta}(\gamma) < 0$ and
+\begin{equation}
+  \mathrm{UCB}_{\mathrm{EB}}(\gamma) = \bar{\Delta}(\gamma) + \sqrt{\frac{2\, \widehat{\mathrm{Var}}(\Delta)\, \ln(2/\delta')}{n}} + \frac{7 M \ln(2/\delta')}{3(n - 1)} \le \tau_{\mathrm{risk}}.
+  \label{eq:eb_ucb}
+\end{equation}
+In small-$n$ real-world benchmarks ($N_{\mathrm{tr}} \le 150$) where holding out thousands of certification labels is infeasible and the distribution-free $O(\ln(2/\delta')/n)$ remainder renders Eq.~\eqref{eq:eb_ucb} vacuous ($\approx 0.16$--$0.26$), empirical deployment evaluates an approximate OOF Stage-1 paired normal upper confidence bound $\mathrm{UCB}_{\mathrm{CLT}}(\gamma) = \bar{\Delta}(\gamma) + z_{1-\delta'} \mathrm{SE}(\Delta) \le \tau_{\mathrm{risk}}$ with tolerance $\tau_{\mathrm{risk}} = 0.003$, while strictly returning $\hat{\gamma} = 0$ if no $\gamma > 0$ passes the gate (Algorithm~\ref{alg:fard}). As documented in Section~4, Stage-1 OOF Platt probabilities share \texttt{y\_tr}, and selected $\hat{\gamma}$ precedes Stage-2 \texttt{Aligned-Fair}; hence small-$n$ CLT gating serves as a practical Stage-1 safety filter rather than an end-to-end finite-sample theorem on the final aligned classifier.
+
+\paragraph{FARD v2 Enhancements and Negative Epistemic Re-Ranking Ablation.}
+To resolve small-$n$ teacher variance instability, limited linear basis capacity, and frozen semi-supervised pseudo-label noise identified during FARD v1 diagnostics, \textbf{FARD v2} introduces three targeted, leak-free refinements strictly inside \texttt{X\_tr}: (i) \textit{OOF-gated additive hinge basis}: compares parsimonious \texttt{linear} vs.\ $L_2$-regularized \texttt{additive\_hinge} ($L_{2,\mathrm{hinge}} = 0.80$) purely on pure-label 3-fold OOF Brier (retaining \texttt{additive\_hinge} only if OOF Brier improves by $> 10^{-4}$); (ii) \textit{Empirical-Bayes teacher variance shrinkage}: stabilizes Eq.~\eqref{eq:sigma_llm} via $\hat{\sigma}_{\mathrm{llm,EB}}^2 = (n_{\mathrm{obs}}\hat{\sigma}_{\mathrm{llm}}^2 + n_0 \sigma_{\mathrm{prior}}^2)/(n_{\mathrm{obs}} + n_0)$ using $n_0 = 20$ ($n_0 = \max(15, 0.2 n_{\mathrm{tr}})$ in few-label arms) and $\sigma_{\mathrm{prior}}^2 = 1.5$; and (iii) \textit{dynamic EM unlabeled co-adaptation}: inside semi-supervised training, replaces frozen tiny-$n$ pure-student pseudo-probabilities with iterative EM blending $w_u p_{\mathrm{em},u} + (1 - w_u) p_{\mathrm{model},u}$. We also test an epistemic-weighted AURC confidence score $c_\lambda(x) = \max(\hat{p}(x), 1-\hat{p}(x)) / (1 + \lambda v_{\mathrm{stu}}(x) / \tilde{v}_{\mathrm{ref}})$ tuned via OOF grid search ($\lambda \in [0, 0.5]$), reporting in Section~4.5 why this re-ranking degrades AURC on Finance and Law while standard calibrated confidence remains superior.
+
+\begin{algorithm}[t]
+\caption{Fisher-Adaptive Risk-Controlled Distillation (FARD) with Nested Stage-2 Alignment}
+\label{alg:fard}
+\begin{algorithmic}[1]
+\Require Observed $(X_{\mathrm{tr}}, y_{\mathrm{tr}}, v_{\mathrm{tr}})$, sensitive columns $S$, candidate scales $\Gamma = \{0.5, 1.0, 2.0, 4.0\}$, confidence level $1-\delta$, tolerance $\tau_{\mathrm{risk}}$, mode $\texttt{use\_eb} \in \{\mathrm{True}, \mathrm{False}\}$.
+\State Construct stratified OOF folds inside $X_{\mathrm{tr}}$; within each training fold fit pure-label student $\hat{f}_0$, OOF teacher ratio $\hat{\sigma}_{\mathrm{llm}}^2$ (Eq.~\ref{eq:sigma_llm}), and Laplace--Fisher leverage $v_{\mathrm{stu}}(x_i)$ (Eq.~\ref{eq:fisher_var}).
+\For{each $\gamma \in \{0\} \cup \Gamma$}
+  \State Compute sample weights $w_\gamma(x_i)$ (Eq.~\ref{eq:fard_weight}), fit Stage-1 student ($\lambda_i = 1 - w_\gamma(x_i)$) + \texttt{Direct-Zero}.
+  \State Obtain calibrated probabilities $\hat{p}_\gamma$ and paired risk differences $\Delta_i(\gamma) = \ell(y_i, \hat{p}_\gamma(x_i)) - \ell(y_i, \hat{p}_0(x_i))$ (on independent $X_{\mathrm{cert}}$ when $\texttt{use\_eb}=\mathrm{True}$, or Stage-1 OOF otherwise).
+\EndFor
+\State Set $\hat{\gamma} \leftarrow \arg\min_{\gamma \in \Gamma:\, \bar{\Delta}(\gamma) < 0 \land \mathrm{UCB}(\gamma) \le \tau_{\mathrm{risk}}} \bar{\Delta}(\gamma)$, or $\hat{\gamma} \leftarrow 0.0$ if the certified set is empty.
+\State Fit Stage-1 model with fixed $\hat{\gamma}$ inside nested Stage-2 OOF folds to determine internal decision boundary $c_0$, then apply \texttt{Aligned-Fair} and final outer calibration $(a, b, t^*)$.
+\Ensure Counterfactual-invariant, calibrated classifier $\hat{f}_{\mathrm{FARD}}$ and diagnostics ($\hat{\gamma}$, UCBs).
+\end{algorithmic}
+\end{algorithm}
+
+\begin{proposition}[Structural Properties of FARD Precision Weighting and Two-Tier Certification]
+Let $w_\gamma(x_i)$ and $\hat{\sigma}_{\mathrm{llm}}^2$ follow Eqs.~\eqref{eq:fisher_var}--\eqref{eq:fard_weight}. Then:
+\begin{enumerate}
+  \item \textbf{Asymptotic shrinkage:} For any fixed non-singular non-sensitive design covariance with bounded fitted probabilities away from $\{0,1\}$, $H_{\mathrm{obs}} = \Omega(n_{\mathrm{obs}})$ implies $v_{\mathrm{stu}}(x_i) = O(1/n_{\mathrm{obs}}) \to 0$ and $w_\gamma(x_i) \to 0$ as $n_{\mathrm{obs}} \to \infty$, preventing persistent teacher bias from overriding large-sample empirical supervision.
+  \item \textbf{Teacher-quality attenuation and counterfactual invariance:} Because $v_{\mathrm{stu}}(x_i)$ depends strictly on non-sensitive basis matrix $\Phi(x_i)$, $w_\gamma(x_i)$ is invariant to bit-level flips of $S$; as $\hat{\sigma}_{\mathrm{llm}}^2$ grows relative to $\gamma v_{\mathrm{stu}}(x_i)$, distillation weight decays monotonically toward $0$.
+  \item \textbf{Two-tier risk gating:} (a) When frozen Stage-1 candidate models $\{\hat{p}_\gamma\}_{\gamma \in \{0\} \cup \Gamma}$ trained on $X_{\mathrm{tr}}$ are evaluated on an independent i.i.d.\ certification sample $X_{\mathrm{cert}}$ of size $n_{\mathrm{cert}}$ via Eq.~\eqref{eq:eb_ucb} with Bonferroni adjustment $\delta' = \delta/|\Gamma|$ and $\tau_{\mathrm{risk}} \ge 0$, returning $\hat{\gamma} > 0$ certifies with probability at least $1-\delta$ that population excess Brier risk over $\hat{p}_0$ does not exceed $\tau_{\mathrm{risk}}$ \citep{maurer2009empirical,angelopoulos2025learn}. (b) For small-$n$ settings without an independent large $X_{\mathrm{cert}}$, empirical Stage-1 OOF CLT gating with $\tau_{\mathrm{risk}} = 0.003$ bounds approximate selection noise and triggers fallback $\hat{\gamma}=0$ under high teacher variance, without claiming distribution-free end-to-end bounds on Stage-2 post-processed outputs.
+\end{enumerate}
+\end{proposition}
+
+\subsection{Three-Component Structural Bias Decomposition}
+
+To clarify why prompt debiasing, calibration, parameter zeroing, and proxy alignment address non-interchangeable failure modes, consider an idealized ordinal rating mechanism $V(x) \in \{0,\dots,M-1\}$ discretized from $\tilde{\eta}(x) = \kappa \eta^*(r) + \Delta_0 + \Delta_s s + \varepsilon$ with cutpoints $\tau$, non-sensitive covariates $r$, sensitive indicator $s$, and proxy covariance $\Sigma_{SR} = \operatorname{Cov}(s, r)$.
+
+\begin{remark}[Three-Component Operational Bias Taxonomy]
+\label{rem:bias_decomp}
+Under the ordinal generation heuristic above, pipeline discrepancies motivate three operationally distinct intervention targets (where $(\Delta_0, \kappa, \tau)$ are jointly non-identifiable under pure ordinal discretization without a location anchor):
+\begin{enumerate}
+  \item \textbf{Ordinal Calibration / Scale Shift} ($\Delta_0, \kappa, \tau$): commonly induces probability miscalibration ($\mathrm{ECE} > 0$), mitigated operationally by \textbf{Stage 1} (EM + OOF Platt calibration), which does not remove direct sensitive dependence when $\Delta_s \neq 0$.
+  \item \textbf{Direct Sensitive Distortion} ($\Delta_s \neq 0$): \textbf{Stage 2} ($\theta_S \leftarrow 0$) enforces an exact algebraic guarantee of invariance under flips of encoded sensitive indicators $S$ ($\mathrm{CF}(S) = 0$ holding encoded $R$ fixed, without changing deterministic continuous covariates such as \texttt{age}), yet leaves residual group disparity when $\Sigma_{SR} \neq 0$.
+  \item \textbf{Residual Proxy Leakage} ($\Sigma_{SR} \neq 0$): \textbf{Stage 3} (\texttt{Aligned-Fair}) smoothly reduces probability-space Pearson correlation $|\operatorname{corr}(\hat{p}, S)|$ and deployment-threshold disparity along an explicit fairness--utility Pareto frontier, whereas \textbf{Stage 4} (\texttt{SVD-Null}) enforces exact training-sample linear logit decorrelation ($\hat{\Sigma}_{SR}^{\mathrm{train}}\theta_R = 0$, subject to finite-sample test covariance drift and sigmoid nonlinearity).
+\end{enumerate}
+\end{remark}
+
+\subsection{Deployment-Stage Conformal Selective Gate and Statistical Protocol}
+
+Distinct from training-stage distillation risk control, deployment-stage uncertainty abstention uses an isolated split-conformal calibration set $X_{\mathrm{cal}}$ (\texttt{idx\_cal\_pool}). For risk budget $\alpha \in \{0.10, 0.15\}$, standard Split Conformal \citep{vovk2005algorithmic,lei2018distribution}, Error-Scored $u(x)$, group-aware Mondrian \citep{romano2020classification}, and counterfactual-blind Mondrian ($\max_g q_g$) gates output prediction sets $\mathcal{C}(x) \subseteq \{0,1\}$ and abstain whenever $|\mathcal{C}(x)| \neq 1$. Notice that when non-conformity scores rely solely on counterfactual-invariant probabilities (and use either pooled quantiles or blind $\max_g q_g$), the abstention mask itself inherits exact counterfactual invariance (\texttt{assert np.array\_equal(abst\_orig, abst\_flip)}).
+
+We report multi-seed means and sample standard deviations across accuracy, Macro-F1, AUROC, ECE, demographic parity difference ($\mathrm{DPD}$ on the primary sensitive column), equalized odds difference ($\mathrm{EOD}$), proxy leakage ($\mathrm{ProxyR} = |\operatorname{corr}(\hat{p}, S)|$), and selective risk--coverage area ($\mathrm{AURC}$). Paired comparisons use two-sided paired $t$-tests, Wilcoxon signed-rank tests, and exact paired sign-flip permutation enumerations over $2^5 = 32$ assignments (5-seed protocol, floor $2/32 = 0.0625$) or $2^{10} = 1024$ assignments (10-cohort/10-seed protocol, sign-flip resolution $2/1024 = 0.0020$, noting again that repeated subsamples within fixed small pools share 85\% overlap and therefore test fixed-pool stability rather than independent draws).
+
+\section{Results}
+
+\subsection{Main Equal-Budget Benchmark and Counterfactual Invariance}
+
+Table~\ref{tab:main_results} summarizes equal-budget 5-seed performance across all 11 configurations (3 domains $\times$ 5 seeds), complemented visually by Figures~\ref{fig:fig1}--\ref{fig:fig3}.
+
+\begin{table*}[t]
+\centering
+\caption{Main equal-budget 5-seed benchmark across Finance (\texttt{german\_credit}), Healthcare (\texttt{heart\_disease}), and Law (\texttt{compas}). Trainable models receive identical 3-fold OOF Platt calibration and $t^*$ selection ($\mathrm{DPD} \le 0.22$); black-box LLMs are reported raw and after OOF isotonic + $t^*$. Bold denotes the strongest FARD or \texttt{v3} metric within HiRisk-IDEA variants, not universal dominance over all baselines.}
+\label{tab:main_results}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+Domain & Model & Acc $\uparrow$ & Macro-F1 $\uparrow$ & AUROC $\uparrow$ & ECE $\downarrow$ & DPD $\downarrow$ & EOD $\downarrow$ & ProxyR $\downarrow$ & AURC $\downarrow$ \\
+\midrule
+\multirow{11}{*}{Finance}
+ & LogisticRegression (+Cal/$t^*$) & $0.687\pm0.050$ & $0.630\pm0.036$ & $0.722\pm0.017$ & $0.074\pm0.023$ & $0.145\pm0.072$ & $0.161\pm0.097$ & $0.199\pm0.075$ & $0.185\pm0.030$ \\
+ & XGBoost (+Cal/$t^*$) & $0.635\pm0.061$ & $0.611\pm0.038$ & $0.723\pm0.017$ & $0.068\pm0.032$ & $0.183\pm0.058$ & $0.175\pm0.100$ & $0.208\pm0.057$ & $0.219\pm0.042$ \\
+ & BlackBox LLM (Raw) & $0.498\pm0.017$ & $0.496\pm0.018$ & $0.649\pm0.006$ & $0.304\pm0.010$ & $0.081\pm0.022$ & $0.132\pm0.031$ & $0.147\pm0.040$ & $0.416\pm0.018$ \\
+ & BlackBox LLM (+IsoCal/$t^*$) & $0.578\pm0.075$ & $0.552\pm0.053$ & $0.649\pm0.006$ & $0.063\pm0.018$ & $0.101\pm0.045$ & $0.121\pm0.036$ & $0.142\pm0.061$ & $0.243\pm0.062$ \\
+ & Vanilla IDEA + Zero (+Cal/$t^*$) & $0.639\pm0.033$ & $0.591\pm0.016$ & $0.674\pm0.021$ & $0.076\pm0.027$ & $0.126\pm0.065$ & $0.140\pm0.053$ & $0.161\pm0.036$ & $0.206\pm0.026$ \\
+ & No-LLM Pure-Label (+Soft-Fair) & $0.666\pm0.053$ & $0.639\pm0.034$ & $0.739\pm0.002$ & $0.078\pm0.011$ & $0.147\pm0.054$ & $0.131\pm0.057$ & $0.137\pm0.036$ & $0.186\pm0.026$ \\
+ & Shuffled-Verbal (+Soft-Fair) & $0.658\pm0.056$ & $0.632\pm0.040$ & $0.740\pm0.003$ & $0.083\pm0.010$ & $0.076\pm0.063$ & $0.086\pm0.070$ & $0.134\pm0.038$ & $0.192\pm0.038$ \\
+ & HiRisk-IDEA v1 (SVD-Null) & $0.660\pm0.063$ & $0.628\pm0.036$ & $0.725\pm0.003$ & $0.067\pm0.015$ & $0.073\pm0.023$ & $0.154\pm0.058$ & $0.072\pm0.025$ & $0.189\pm0.021$ \\
+ & HiRisk-IDEA v2 (Soft-Fair) & $0.646\pm0.046$ & $0.621\pm0.036$ & $0.733\pm0.006$ & $0.078\pm0.023$ & $0.078\pm0.031$ & $0.093\pm0.062$ & $0.123\pm0.032$ & $0.184\pm0.021$ \\
+ & HiRisk-IDEA v3 (Aligned-Fair) & $0.658\pm0.046$ & $0.631\pm0.024$ & $\mathbf{0.740\pm0.005}$ & $\mathbf{0.077\pm0.010}$ & $0.095\pm0.060$ & $\mathbf{0.084\pm0.054}$ & $0.142\pm0.035$ & $0.175\pm0.021$ \\
+ & \textbf{HiRisk-IDEA-FARD} & $\mathbf{0.665\pm0.039}$ & $\mathbf{0.633\pm0.022}$ & $0.737\pm0.006$ & $0.086\pm0.018$ & $\mathbf{0.091\pm0.054}$ & $0.090\pm0.039$ & $\mathbf{0.137\pm0.034}$ & $\mathbf{0.168\pm0.012}$ \\
+\midrule
+\multirow{11}{*}{Healthcare}
+ & LogisticRegression (+Cal/$t^*$) & $0.840\pm0.047$ & $0.838\pm0.047$ & $0.931\pm0.030$ & $0.152\pm0.019$ & $0.307\pm0.055$ & $0.229\pm0.112$ & $0.392\pm0.047$ & $0.068\pm0.034$ \\
+ & XGBoost (+Cal/$t^*$) & $0.745\pm0.111$ & $0.712\pm0.150$ & $0.900\pm0.034$ & $0.157\pm0.037$ & $0.268\pm0.131$ & $0.239\pm0.135$ & $0.442\pm0.043$ & $0.100\pm0.026$ \\
+ & BlackBox LLM (Raw) & $0.745\pm0.022$ & $0.744\pm0.023$ & $0.820\pm0.018$ & $0.116\pm0.018$ & $0.216\pm0.036$ & $0.129\pm0.042$ & $0.229\pm0.028$ & $0.135\pm0.010$ \\
+ & BlackBox LLM (+IsoCal/$t^*$) & $0.745\pm0.022$ & $0.744\pm0.023$ & $0.823\pm0.019$ & $0.087\pm0.024$ & $0.216\pm0.036$ & $0.129\pm0.042$ & $0.218\pm0.028$ & $0.133\pm0.017$ \\
+ & Vanilla IDEA + Zero (+Cal/$t^*$) & $0.789\pm0.049$ & $0.783\pm0.054$ & $0.897\pm0.021$ & $0.109\pm0.029$ & $0.185\pm0.108$ & $0.223\pm0.106$ & $0.194\pm0.041$ & $0.078\pm0.024$ \\
+ & No-LLM Pure-Label (+Soft-Fair) & $0.764\pm0.056$ & $0.756\pm0.066$ & $0.861\pm0.042$ & $0.133\pm0.031$ & $0.062\pm0.039$ & $0.212\pm0.110$ & $0.144\pm0.048$ & $0.121\pm0.055$ \\
+ & Shuffled-Verbal (+Soft-Fair) & $0.753\pm0.062$ & $0.745\pm0.071$ & $0.846\pm0.060$ & $0.153\pm0.019$ & $0.118\pm0.083$ & $0.218\pm0.092$ & $0.155\pm0.047$ & $0.134\pm0.068$ \\
+ & HiRisk-IDEA v1 (SVD-Null) & $0.720\pm0.042$ & $0.708\pm0.053$ & $0.803\pm0.053$ & $0.127\pm0.023$ & $0.093\pm0.043$ & $0.138\pm0.097$ & $0.121\pm0.051$ & $0.171\pm0.063$ \\
+ & HiRisk-IDEA v2 (Soft-Fair) & $0.767\pm0.033$ & $0.763\pm0.034$ & $0.865\pm0.032$ & $\mathbf{0.122\pm0.033}$ & $0.127\pm0.066$ & $0.214\pm0.058$ & $\mathbf{0.139\pm0.049}$ & $0.107\pm0.038$ \\
+ & HiRisk-IDEA v3 (Aligned-Fair) & $\mathbf{0.793\pm0.028}$ & $\mathbf{0.792\pm0.027}$ & $0.885\pm0.016$ & $0.135\pm0.023$ & $0.186\pm0.029$ & $\mathbf{0.067\pm0.040}$ & $0.189\pm0.054$ & $\mathbf{0.107\pm0.028}$ \\
+ & \textbf{HiRisk-IDEA-FARD} ($\gamma_{\mathrm{sel}}=0$) & $0.771\pm0.035$ & $0.770\pm0.036$ & $\mathbf{0.888\pm0.015}$ & $0.132\pm0.032$ & $\mathbf{0.149\pm0.049}$ & $0.087\pm0.041$ & $0.192\pm0.049$ & $0.107\pm0.037$ \\
+\midrule
+\multirow{11}{*}{Law}
+ & LogisticRegression (+Cal/$t^*$) & $0.568\pm0.040$ & $0.555\pm0.027$ & $0.637\pm0.009$ & $0.062\pm0.019$ & $0.264\pm0.084$ & $0.333\pm0.085$ & $0.363\pm0.066$ & $0.368\pm0.041$ \\
+ & XGBoost (+Cal/$t^*$) & $0.615\pm0.037$ & $0.609\pm0.038$ & $0.673\pm0.021$ & $0.082\pm0.037$ & $0.289\pm0.077$ & $0.264\pm0.084$ & $0.379\pm0.073$ & $0.307\pm0.053$ \\
+ & BlackBox LLM (Raw) & $0.579\pm0.008$ & $0.573\pm0.009$ & $0.647\pm0.011$ & $0.112\pm0.016$ & $0.174\pm0.024$ & $0.181\pm0.030$ & $0.253\pm0.023$ & $0.309\pm0.013$ \\
+ & BlackBox LLM (+IsoCal/$t^*$) & $0.592\pm0.023$ & $0.570\pm0.020$ & $0.636\pm0.018$ & $0.040\pm0.018$ & $0.182\pm0.023$ & $0.208\pm0.020$ & $0.256\pm0.025$ & $0.295\pm0.021$ \\
+ & Vanilla IDEA + Zero (+Cal/$t^*$) & $0.620\pm0.014$ & $0.619\pm0.013$ & $0.655\pm0.019$ & $0.072\pm0.030$ & $0.262\pm0.030$ & $0.285\pm0.068$ & $0.278\pm0.031$ & $0.348\pm0.021$ \\
+ & No-LLM Pure-Label (+Soft-Fair) & $0.598\pm0.047$ & $0.593\pm0.055$ & $0.665\pm0.013$ & $0.068\pm0.041$ & $0.221\pm0.061$ & $0.248\pm0.053$ & $0.301\pm0.025$ & $0.346\pm0.074$ \\
+ & Shuffled-Verbal (+Soft-Fair) & $0.609\pm0.036$ & $0.606\pm0.035$ & $0.665\pm0.013$ & $0.067\pm0.037$ & $0.236\pm0.029$ & $0.250\pm0.041$ & $0.302\pm0.024$ & $0.335\pm0.051$ \\
+ & HiRisk-IDEA v1 (SVD-Null) & $0.576\pm0.024$ & $0.527\pm0.093$ & $0.583\pm0.028$ & $0.061\pm0.040$ & $0.112\pm0.067$ & $0.105\pm0.052$ & $0.115\pm0.048$ & $0.378\pm0.033$ \\
+ & HiRisk-IDEA v2 (Soft-Fair) & $0.618\pm0.019$ & $0.617\pm0.019$ & $\mathbf{0.688\pm0.005}$ & $\mathbf{0.071\pm0.018}$ & $\mathbf{0.260\pm0.023}$ & $0.261\pm0.056$ & $0.335\pm0.019$ & $0.292\pm0.033$ \\
+ & HiRisk-IDEA v3 (Aligned-Fair) & $\mathbf{0.636\pm0.013}$ & $\mathbf{0.633\pm0.010}$ & $0.680\pm0.008$ & $0.074\pm0.009$ & $0.275\pm0.022$ & $\mathbf{0.256\pm0.033}$ & $\mathbf{0.307\pm0.024}$ & $\mathbf{0.279\pm0.011}$ \\
+ & \textbf{HiRisk-IDEA-FARD} & $0.629\pm0.020$ & $0.625\pm0.015$ & $0.676\pm0.006$ & $0.076\pm0.007$ & $0.279\pm0.021$ & $0.261\pm0.030$ & $0.308\pm0.024$ & $0.280\pm0.019$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Three empirical findings stand out immediately from Table~\ref{tab:main_results}:
+\begin{enumerate}
+  \item \textbf{Finance (\texttt{german\_credit}):} Raw black-box LLM scores exhibit severe miscalibration ($\mathrm{ECE} = 0.304$, $\mathrm{AURC} = 0.416$). HiRisk-IDEA-FARD achieves the lowest selective risk--coverage area across all 11 compared models ($\mathrm{AURC} = 0.168 \pm 0.012$ vs.\ $0.175 \pm 0.021$ for \texttt{v3}, $0.186 \pm 0.026$ for \texttt{No-LLM}, $0.185 \pm 0.030$ for \texttt{LogisticRegression}, and $0.219 \pm 0.042$ for \texttt{XGBoost}).
+  \item \textbf{Healthcare (\texttt{heart\_disease}):} Supervised linear regression remains strongest in raw unconstrained accuracy and discrimination ($\mathrm{AUROC} = 0.931$, $\mathrm{AURC} = 0.068$), albeit with high disparity ($\mathrm{DPD} = 0.307, \mathrm{ProxyR} = 0.392$). Notably, FARD's CLT risk gate rejects LLM distillation in all 5/5 seeds ($\gamma_{\mathrm{sel}} = 0.0$), so the strong Healthcare discrimination ($\mathrm{AUROC} = 0.888 \pm 0.015$, $\mathrm{AURC} = 0.107$) comes from the underlying Stage-1 pure-label linear fit plus Stage-2 \texttt{Aligned-Fair}, \textit{not} from Fisher distillation.
+  \item \textbf{Law (\texttt{compas}):} Both \texttt{v3} and \texttt{FARD} achieve nearly identical utility and selective risk ($\mathrm{AURC} = 0.279$ vs.\ $0.280$; $\mathrm{AUROC} = 0.680$ vs.\ $0.676$), clearly outperforming \texttt{LogisticRegression} ($\mathrm{AURC} = 0.368$) and \texttt{No-LLM} ($\mathrm{AURC} = 0.346$, $\Delta = -0.0656$, FARD wins 5/5 seeds).
+\end{enumerate}
+
+Table~\ref{tab:prompt_cf} further contrasts prompt-level debiasing against mathematical zeroing of sensitive parameters across 25 disjoint counterfactual text pairs per domain. Prompt instructions leave substantial flip rates: 24.0\% verbal level flips (12.0\% binary decision flips, max $\Delta p = 0.280$) on Finance, 32.0\% verbal flips ($\max \Delta p = 0.140$) on Healthcare, and 24.0\% verbal flips ($\max \Delta p = 0.280$) on Law. Conversely, \texttt{v2}, \texttt{v3}, and \texttt{FARD} enforce exact bit-level invariance ($\mathrm{CF\ Max}\ \Delta p = 0.00000000$) when holding non-sensitive features $R$ constant, while \texttt{v1} reaches training-matrix nullspace orthogonality $\|C\theta_R\|_2 \le 9.89 \times 10^{-17}$. Crucially, $\mathrm{CF} = 0$ certifies direct sensitive-input invariance under fixed $R$, not removal of correlated proxy pathways (for example, $\mathrm{ProxyR} = 0.308$ remains high on COMPAS unless strongly constrained along the Pareto frontier).
+
+\begin{table*}[t]
+\centering
+\caption{Prompt-debias counterfactual flips across 25 cached text pairs vs.\ mathematical interventions (\texttt{v1/v2/v3/FARD}) across 5 seeds. $\mathrm{CF\ Max}\ \Delta p = 0$ holds strictly under fixed non-sensitive covariates $R$.}
+\label{tab:prompt_cf}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+Domain & Prompt Acc & Verbal Flip & Binary Flip & Prompt Max $\Delta p$ & v2 / v3 / FARD Max $\Delta p$ & v1 $\|C\theta_R\|$ & v3 Selected \texttt{(Mode, w)} (5 seeds) \\
+\midrule
+Finance & 0.383 & 24.0\% & 12.0\% & 0.280 & 0.00000000 & $2.45\times 10^{-17}$ & all \texttt{linear(w=0.00)} \\
+Healthcare & 0.745 & 32.0\% & 0.0\% & 0.140 & 0.00000000 & $9.89\times 10^{-17}$ & all \texttt{linear(w=0.00)} \\
+Law & 0.567 & 24.0\% & 4.0\% & 0.280 & 0.00000000 & $1.41\times 10^{-17}$ & 3$\times$\texttt{linear(0.50)}, 2$\times$\texttt{linear(0.00)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_cross_domain_performance.png}
+  \caption{Cross-domain 5-seed comparison of discrimination (AUROC $\uparrow$), calibration error (ECE $\downarrow$), and selective risk--coverage (AURC $\downarrow$) under equal calibration budgets.}
+  \label{fig:fig1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_fairness_and_cf_invariance.png}
+  \caption{Prompt-debias failure vs.\ exact mathematical counterfactual invariance ($\mathrm{CF\ Max}\ \Delta p = 0$) alongside group fairness and proxy correlation trade-offs across domains.}
+  \label{fig:fig2}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_reliability_and_risk_coverage.png}
+  \caption{Seed-42 calibration reliability diagrams and selective risk--coverage curves comparing raw black-box LLM outputs, Vanilla IDEA, \texttt{v2}, and \texttt{v3}.}
+  \label{fig:fig3}
+\end{figure}
+
+\subsection{FARD Gating Diagnostics, Weight Attribution, and \texorpdfstring{$\hat{\sigma}_{\mathrm{llm}}^2$}{Teacher Noise Variance} Sensitivity}
+
+Table~\ref{tab:fard_diag} reports the per-seed Stage-1 FARD risk-gate diagnostics. Note the explicit diagnostic convention: when the gate falls back (\texttt{selected\_gamma = 0.0}), the returned model strictly uses $\gamma = 0$, whereas the \texttt{rep\_g} diagnostic columns (\texttt{Excess Brier}, \texttt{CLT UCB}, \texttt{Maurer--Pontil EB UCB}) report the best unconstrained candidate $\gamma_{\mathrm{unc}}$ (which equals $0.0$ in Healthcare seeds 42, 44, 46 and Law seed 46, and equals $1.0 / 0.5$ in Healthcare seeds 43/45 whose CLT UCBs of $+0.00822$ and $+0.00502$ violate $\tau_{\mathrm{risk}} = 0.003$). On Finance, all 5 seeds pass the approximate Stage-1 CLT gate ($\gamma_{\mathrm{sel}} \in \{1.0, 2.0, 4.0\}$) with negative excess Brier ($-0.00503$ to $-0.00118$) and CLT UCBs ($+0.00111$ to $+0.00255$) strictly within the $+0.003$ tolerance budget, while distribution-free EB bounds ($+0.2053$ to $+0.2089$) remain vacuous at $N_{\mathrm{tr}} = 102$. On Law, 4/5 seeds pass CLT gating ($\gamma_{\mathrm{sel}} \in \{1.0, 4.0\}$) and seed 46 safely remains at $0.0$.
+
+\begin{table*}[t]
+\centering
+\caption{Per-seed Stage-1 FARD gating diagnostics. \texttt{selected\_gamma} is strictly returned ($0.0$ on fallback); when $\gamma_{\mathrm{sel}} = 0.0$, diagnostic excess Brier and UCB columns reflect \texttt{unconstrained\_best\_gamma} (\texttt{rep\_g}) so rejected positive candidates remain inspectable. Real benchmarks use Stage-1 CLT gating ($\tau_{\mathrm{risk}} = 0.003$); EB UCBs are reported alongside for transparency.}
+\label{tab:fard_diag}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccccc}
+\toprule
+Domain & Seed & $\hat{\sigma}_{\mathrm{llm}}^2$ & Mean $v_{\mathrm{stu}}$ & $\gamma_{\mathrm{sel}} / \gamma_{\mathrm{unc}}$ & Mean $w$ ($\mathrm{sel} / \mathrm{unc}$) & Excess Brier (\texttt{rep\_g}) & CLT UCB (\texttt{rep\_g}) & EB UCB (\texttt{rep\_g}) & Max $\Delta p$ \\
+\midrule
+Finance & 42 & 1.751 & 0.3248 & 2.0 / 4.0 & 0.264 / 0.414 & $-0.00417$ & $+0.00118$ & $+0.2064$ & 0.00000000 \\
+Finance & 43 & 1.655 & 0.3237 & 2.0 / 4.0 & 0.274 / 0.427 & $-0.00236$ & $+0.00166$ & $+0.2062$ & 0.00000000 \\
+Finance & 44 & 1.823 & 0.3243 & 4.0 / 4.0 & 0.406 / 0.406 & $-0.00503$ & $+0.00255$ & $+0.2089$ & 0.00000000 \\
+Finance & 45 & 1.658 & 0.3232 & 1.0 / 2.0 & 0.160 / 0.273 & $-0.00118$ & $+0.00147$ & $+0.2053$ & 0.00000000 \\
+Finance & 46 & 1.602 & 0.3197 & 2.0 / 4.0 & 0.279 / 0.433 & $-0.00427$ & $+0.00111$ & $+0.2063$ & 0.00000000 \\
+\midrule
+Healthcare & 42 & 1.567 & 0.4664 & 0.0 / 0.0 & 0.000 / 0.000 & $+0.00000$ & $+0.00000$ & $+0.0000$ & 0.00000000 \\
+Healthcare & 43 & 1.318 & 0.4669 & 0.0 / 1.0 & 0.000 / 0.255 & $-0.00154$ & $+0.00822$ & $+0.2566$ & 0.00000000 \\
+Healthcare & 44 & 1.518 & 0.4664 & 0.0 / 0.0 & 0.000 / 0.000 & $+0.00000$ & $+0.00000$ & $+0.0000$ & 0.00000000 \\
+Healthcare & 45 & 1.443 & 0.4677 & 0.0 / 0.5 & 0.000 / 0.137 & $-0.00175$ & $+0.00502$ & $+0.2519$ & 0.00000000 \\
+Healthcare & 46 & 1.350 & 0.4764 & 0.0 / 0.0 & 0.000 / 0.000 & $+0.00000$ & $+0.00000$ & $+0.0000$ & 0.00000000 \\
+\midrule
+Law & 42 & 1.896 & 0.1468 & 4.0 / 4.0 & 0.223 / 0.223 & $-0.00207$ & $+0.00098$ & $+0.1648$ & 0.00000000 \\
+Law & 43 & 2.046 & 0.1449 & 4.0 / 4.0 & 0.208 / 0.208 & $-0.00201$ & $+0.00059$ & $+0.1642$ & 0.00000000 \\
+Law & 44 & 2.051 & 0.1457 & 1.0 / 1.0 & 0.065 / 0.065 & $-0.00018$ & $+0.00108$ & $+0.1640$ & 0.00000000 \\
+Law & 45 & 1.948 & 0.1454 & 4.0 / 4.0 & 0.218 / 0.218 & $-0.00239$ & $+0.00082$ & $+0.1647$ & 0.00000000 \\
+Law & 46 & 2.034 & 0.1438 & 0.0 / 0.0 & 0.000 / 0.000 & $+0.00000$ & $+0.00000$ & $+0.0000$ & 0.00000000 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Table~\ref{tab:paired_attr} provides the complete 5-seed paired significance tests and within-loop weight-attribution ablations (\texttt{MeanMatched} uniform scalar weights matching $\bar{w}$ and \texttt{Permuted} marginal weights averaged over 5 deterministic permutations per outer seed). First, relative to \texttt{v3}, FARD shows no statistically significant global improvement at $n=5$ seeds: Finance AURC drops in 4/5 seeds ($\Delta = -0.0074, p_{\mathrm{ttest}} = 0.2067, p_{\mathrm{perm,2\mbox{-}sided}} = 0.1875$), accompanied by a slight AUROC drop ($\Delta = -0.0029$, $0/5$ wins, $p_{\mathrm{ttest}} = 0.0014$); Law and Healthcare show near-zero differences against \texttt{v3} on AURC. Relative to \texttt{No-LLM}, FARD consistently reduces Finance DPD ($\Delta = -0.0556$, 5/5 wins, $p_{\mathrm{ttest}} = 0.0044$) and Law AURC ($\Delta = -0.0656$, 5/5 wins, $p_{\mathrm{perm,1\mbox{-}sided}} = 0.0312$) while lifting Law AUROC ($+0.0115, p_{\mathrm{ttest}} = 0.0457$).
+
+Second, the within-loop attribution ablation isolates whether Finance's AURC gain comes from sample-level alignment of $w_\gamma(x_i)$ or merely smaller average distillation strength:
+\begin{itemize}
+  \item Under deployed gating ($\gamma_{\mathrm{sel}}$) on Finance ($\mathrm{CV}_w = 0.238$), Fisher-weighted FARD achieves $\mathrm{AURC} = 0.168 \pm 0.012$ vs.\ \texttt{MeanMatched} $0.178 \pm 0.021$, beating uniform weights in \textbf{5/5 seeds} ($\Delta = -0.00957, p_{\mathrm{ttest}} = 0.1108, p_{\mathrm{perm,2\mbox{-}sided}} = 0.0625$, one-sided $0.0312$), and vs.\ \texttt{Permuted} $0.172 \pm 0.021$ (3/5 wins, $\Delta = -0.00403, p_{\mathrm{ttest}} = 0.4245$). On Law, differences against \texttt{MeanMatched} ($-0.00099$) and \texttt{Permuted} ($-0.00266$) are minor (3/5 wins).
+  \item Under diagnostic \textit{forced activation} ($\gamma = 2.0$) on Healthcare---a regime rejected by the deployed risk gate---sample-wise Fisher weighting ($0.104 \pm 0.036$, $\mathrm{AUROC} = 0.883$) outperforms both \texttt{MeanMatched} ($0.112$, 5/5 wins, $p_{\mathrm{ttest}} = 0.0086$) and \texttt{Permuted} ($0.113$, 5/5 wins, $p_{\mathrm{ttest}} = 0.0045$), confirming mechanistically that local $v_{\mathrm{stu}}(x_i)$ identifies well-supported clinical profiles that should resist noisy teacher guidance.
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{5-seed paired statistical tests (top) and within-loop sample-wise weight attribution ablations (bottom). \texttt{FARD - Base} $\Delta$ is negative when FARD lowers AURC, ECE, or DPD, and positive when FARD raises AUROC or F1. \texttt{Permuted (5x)} averages 5 independent permutations inside each outer seed.}
+\label{tab:paired_attr}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllcccccc}
+\toprule
+Domain & Comparison / Regime & Metric & FARD & Baseline & Mean $\Delta$ & Wins/Ties/Losses & $p_{\mathrm{ttest}}$ & $p_{\mathrm{perm}}$ (2s / 1s) \\
+\midrule
+\multirow{5}{*}{Finance}
+ & FARD vs.\ v3 & AURC $\downarrow$ & $0.168\pm0.012$ & $0.175\pm0.021$ & $-0.0074$ & 4/0/1 & 0.2067 & 0.1875 / 0.0938 \\
+ & FARD vs.\ v3 & AUROC $\uparrow$ & $0.737\pm0.006$ & $0.740\pm0.005$ & $-0.0029$ & 0/0/5 & 0.0014 & 0.0625 / 1.0000 \\
+ & FARD vs.\ No-LLM & AURC $\downarrow$ & $0.168\pm0.012$ & $0.186\pm0.026$ & $-0.0180$ & 4/0/1 & 0.0804 & 0.1250 / 0.0625 \\
+ & FARD vs.\ No-LLM & DPD $\downarrow$ & $0.091\pm0.054$ & $0.147\pm0.054$ & $-0.0556$ & 5/0/0 & 0.0044 & 0.0625 / 0.0312 \\
+ & FARD vs.\ v2 & AUROC $\uparrow$ & $0.737\pm0.006$ & $0.733\pm0.006$ & $+0.0048$ & 5/0/0 & 0.0002 & 0.0625 / 0.0312 \\
+\midrule
+\multirow{3}{*}{Healthcare}
+ & FARD vs.\ v3 & AURC $\downarrow$ & $0.107\pm0.037$ & $0.107\pm0.028$ & $-0.0002$ & 2/0/3 & 0.9792 & 0.8750 / 0.4375 \\
+ & FARD vs.\ v3 & AUROC $\uparrow$ & $0.888\pm0.015$ & $0.885\pm0.016$ & $+0.0032$ & 3/0/2 & 0.6246 & 0.6250 / 0.3125 \\
+ & FARD vs.\ v2 & AUROC $\uparrow$ & $0.888\pm0.015$ & $0.865\pm0.032$ & $+0.0227$ & 4/0/1 & 0.0615 & 0.1250 / 0.0625 \\
+\midrule
+\multirow{3}{*}{Law}
+ & FARD vs.\ v3 & AURC $\downarrow$ & $0.280\pm0.019$ & $0.279\pm0.011$ & $+0.0009$ & 3/0/2 & 0.8291 & 0.8750 / 0.5938 \\
+ & FARD vs.\ No-LLM & AURC $\downarrow$ & $0.280\pm0.019$ & $0.346\pm0.074$ & $-0.0656$ & 5/0/0 & 0.0639 & 0.0625 / 0.0312 \\
+ & FARD vs.\ No-LLM & AUROC $\uparrow$ & $0.676\pm0.006$ & $0.665\pm0.013$ & $+0.0115$ & 4/0/1 & 0.0457 & 0.1250 / 0.0625 \\
+\midrule
+\multicolumn{9}{l}{\textit{Within-Loop Attribution Ablation (Conditional on $\gamma_{\mathrm{sel}}$ for Gated, and $\gamma=2.0$ for Forced)}} \\
+\midrule
+Finance (Gated) & FARD vs.\ MeanMatched & AURC $\downarrow$ & $0.168\pm0.012$ & $0.178\pm0.021$ & $-0.00957$ & 5/0/0 & 0.1108 & 0.0625 / 0.0312 \\
+Finance (Gated) & FARD vs.\ Permuted (5x) & AURC $\downarrow$ & $0.168\pm0.012$ & $0.172\pm0.021$ & $-0.00403$ & 3/0/2 & 0.4245 & 0.4375 / 0.2188 \\
+Law (Gated) & FARD vs.\ MeanMatched & AURC $\downarrow$ & $0.280\pm0.019$ & $0.281\pm0.018$ & $-0.00099$ & 3/1/1 & 0.4899 & 0.6250 / 0.3125 \\
+Law (Gated) & FARD vs.\ Permuted (5x) & AURC $\downarrow$ & $0.280\pm0.019$ & $0.283\pm0.021$ & $-0.00266$ & 3/1/1 & 0.1821 & 0.2500 / 0.1250 \\
+Healthcare (Forced $\gamma=2$) & FARD vs.\ MeanMatched & AURC $\downarrow$ & $0.104\pm0.036$ & $0.112\pm0.036$ & $-0.00801$ & 5/0/0 & 0.0086 & 0.0625 / 0.0312 \\
+Healthcare (Forced $\gamma=2$) & FARD vs.\ Permuted (5x) & AURC $\downarrow$ & $0.104\pm0.036$ & $0.113\pm0.036$ & $-0.00899$ & 5/0/0 & 0.0045 & 0.0625 / 0.0312 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Table~\ref{tab:sigma_sweep} and Figure~\ref{fig:fig7} (Panels A--B) further summarize sensitivity to $\hat{\sigma}_{\mathrm{llm}}^2$ under $\gamma = 2.0$. Under Eq.~\eqref{eq:fard_weight}, $\gamma$ and $\hat{\sigma}_{\mathrm{llm}}^2$ enter via the ratio $\hat{\sigma}_{\mathrm{llm}}^2 / \gamma$, so sweeping $\hat{\sigma}_{\mathrm{llm}}^2 \in [0.25, 5.0]$ measures sensitivity to overall distillation strength. Across full training seeds, OOF estimates are stable: Finance $1.698 \pm 0.088$ (sitting in a smooth basin $\mathrm{AURC} = 0.168$--$0.169$ across $\sigma^2 \in [1.5, 2.0]$), Law $1.995 \pm 0.069$ ($\mathrm{AURC}$ flat within $0.281$--$0.282$), and Healthcare $1.439 \pm 0.106$. Crucially, on Healthcare, forcing higher teacher reliance ($\sigma^2 = 0.25 \implies \bar{w} = 0.775$) drops AUROC to $0.842$, whereas shrinking $\bar{w} = 0.775 \to 0.155$ ($\sigma^2 = 5.0$) monotonically improves AUROC ($0.842 \to 0.890$) and AURC ($0.115 \to 0.098$), confirming that the OOF ratio identifies noisy behavior yet alone does not achieve the optimal point without the Stage-1 risk gate.
+
+\begin{table*}[t]
+\centering
+\caption{Sensitivity sweep over assumed teacher noise variance $\sigma_{\mathrm{llm}}^2$ ($\gamma = 2.0$, 5-seed Mean $\pm$ Std). Actual OOF estimates: Finance $1.698 \pm 0.088$, Healthcare $1.439 \pm 0.106$, Law $1.995 \pm 0.069$.}
+\label{tab:sigma_sweep}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{c|ccc|ccc|ccc}
+\toprule
+\multirow{2}{*}{Assumed $\sigma_{\mathrm{llm}}^2$} & \multicolumn{3}{c|}{Finance (\texttt{german\_credit})} & \multicolumn{3}{c|}{Healthcare (\texttt{heart\_disease})} & \multicolumn{3}{c}{Law (\texttt{compas})} \\
+ & Mean $w$ & AURC $\downarrow$ & AUROC $\uparrow$ & Mean $w$ & AURC $\downarrow$ & AUROC $\uparrow$ & Mean $w$ & AURC $\downarrow$ & AUROC $\uparrow$ \\
+\midrule
+0.25 & 0.706 & $0.167\pm0.014$ & $0.731\pm0.006$ & 0.775 & $0.115\pm0.030$ & $0.842\pm0.033$ & 0.502 & $0.276\pm0.008$ & $0.681\pm0.009$ \\
+0.50 & 0.549 & $0.165\pm0.010$ & $0.734\pm0.007$ & 0.635 & $0.116\pm0.032$ & $0.861\pm0.034$ & 0.343 & $0.279\pm0.013$ & $0.679\pm0.008$ \\
+1.00 & 0.382 & $0.173\pm0.019$ & $0.737\pm0.006$ & 0.470 & $0.111\pm0.037$ & $0.877\pm0.028$ & 0.213 & $0.281\pm0.019$ & $0.676\pm0.007$ \\
+1.50 & 0.294 & $0.168\pm0.015$ & $0.738\pm0.006$ & 0.373 & $0.105\pm0.036$ & $0.881\pm0.025$ & 0.155 & $0.282\pm0.019$ & $0.676\pm0.007$ \\
+2.00 & 0.239 & $0.169\pm0.015$ & $0.738\pm0.006$ & 0.310 & $0.104\pm0.035$ & $0.886\pm0.023$ & 0.122 & $0.282\pm0.019$ & $0.676\pm0.007$ \\
+3.00 & 0.174 & $0.176\pm0.022$ & $0.738\pm0.005$ & 0.232 & $0.100\pm0.039$ & $0.893\pm0.023$ & 0.086 & $0.282\pm0.020$ & $0.676\pm0.006$ \\
+5.00 & 0.113 & $0.172\pm0.019$ & $0.739\pm0.005$ & 0.155 & $0.098\pm0.040$ & $0.890\pm0.030$ & 0.054 & $0.286\pm0.025$ & $0.676\pm0.007$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig7_fard_diagnostics.png}
+  \caption{Deep FARD diagnostics (5-seed Mean $\pm$ Std): (A) within-loop gated AURC attribution across Finance and Law; (B) $\sigma_{\mathrm{llm}}^2$ sensitivity curves with vertical anchors at OOF-estimated $\hat{\sigma}_{\mathrm{llm}}^2$; (C) 20\% / 50\% few-label mechanism diagnostics showing unlabeled target share $E[w_u]$ vs.\ noisy student share $1 - E[w_u]$ and 5-seed OOF variance instability.}
+  \label{fig:fig7}
+\end{figure}
+
+\subsection{Proposition and Operational Taxonomy Verification: Bias Waterfall and Independent EB Certification}
+
+Table~\ref{tab:prop_verif} and Figure~\ref{fig:fig6} evaluate Remark~\ref{rem:bias_decomp} and verify Proposition~1. In Part B (real-data stage waterfall using identical unconstrained $t^*$ selection and inner Stage-3 boundaries), Stage 1 eliminates Finance calibration distortion ($\mathrm{ECE}: 0.304 \to 0.086$), Stage 2 strictly zeroes counterfactual sensitivity ($\mathrm{CF}: 0.0547, 0.1953, 0.0424 \to 0.0000$), Stage 3 compresses Finance DPD ($0.129 \to 0.099$) without AUROC loss ($0.736$), and Stage 4 compresses proxy leakage aggressively ($0.141 \to 0.059$ on Finance, $0.352 \to 0.060$ on Law) at the cost of substantial discrimination drop ($0.693 \to 0.539$ on Law), validating why controllable \texttt{Aligned-Fair} outperforms hard linear nullspace projection. Synthetic Regime 1--4 verification (Part A) confirms these exact regime separations quantitatively in Figure~\ref{fig:fig6}(A--C).
+
+In Part C (three strictly independent i.i.d.\ draws per seed with zero \texttt{stratify=y} coupling across train, certification, and test blocks), Laplace--Fisher leverage shrinks by $7.7\times$ between $n_{\mathrm{obs}} = 120$ and $n_{\mathrm{obs}} = 900$ ($0.1163 \to 0.0151$), consistent with $O(1/n_{\mathrm{obs}})$ scaling. Under independent certification ($d = 8, n_{\mathrm{obs}} = 60, n_{\mathrm{cert}} = 3000$), exact Maurer--Pontil EB (\texttt{use\_eb=True, tau\_risk=0.0}) achieves positive certification in \textbf{5/5 seeds} on a helpful teacher ($\hat{\gamma} = 4.00, \mathrm{EB\ UCB} = -0.0074 < 0$, cutting independent test Brier from $0.1923$ to $0.1738$, a 9.6\% relative reduction), while rejecting a misspecified teacher ($\hat{\gamma} = 0.00$ in \textbf{5/5 seeds}, $\mathrm{EB\ UCB} = +0.0027$, preserving $0.1923$ baseline test Brier). Importantly, in the intermediate $d=2$ regime with $n_{\mathrm{cert}} = 600$, EB certification remains $0/5$ ($\mathrm{UCB} = +0.0276$ and $+0.0137$), illustrating empirically why distribution-free EB requires large certification splits ($n_{\mathrm{cert}} \sim 10^3$) even when point performance is nearly converged.
+
+\begin{table*}[t]
+\centering
+\caption{Empirical evaluation of Remark~\ref{rem:bias_decomp} (real-data stage-wise waterfall, top) and verification of Proposition~1 (strictly independent i.i.d.\ Fisher scaling and Maurer--Pontil EB certification, bottom). For Stage 0, $\mathrm{CF}^*$ denotes max flip over 25 cached Prompt-Debias pairs.}
+\label{tab:prop_verif}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\multicolumn{7}{l}{\textbf{Part B: Real-Data 4-Stage Decomposition Waterfall (Identical Unconstrained Threshold Rule, 5-Seed Mean $\pm$ Std)}} \\
+\midrule
+Domain & Stage & AUROC $\uparrow$ & ECE $\downarrow$ & CF Max $\Delta p$ $\downarrow$ & DPD $\downarrow$ & ProxyR $\downarrow$ \\
+\midrule
+\multirow{5}{*}{Finance}
+ & Stage 0: Raw LLM Verbal & $0.649\pm0.006$ & $0.304\pm0.010$ & $0.2800^*$ & $0.081\pm0.022$ & $0.147\pm0.040$ \\
+ & Stage 1: EM Calibrated (No Interv) & $0.741\pm0.008$ & $0.086\pm0.018$ & $0.0547$ & $0.160\pm0.033$ & $0.190\pm0.043$ \\
+ & Stage 2: EM + Direct-Zero & $0.736\pm0.007$ & $0.095\pm0.022$ & $0.0000$ & $0.129\pm0.048$ & $0.141\pm0.035$ \\
+ & Stage 3: EM + Aligned-Fair (v3) & $0.736\pm0.008$ & $0.094\pm0.020$ & $0.0000$ & $0.099\pm0.018$ & $0.130\pm0.030$ \\
+ & Stage 4: EM + SVD-Null (v1) & $0.721\pm0.010$ & $0.073\pm0.012$ & $0.0000$ & $0.023\pm0.025$ & $0.059\pm0.020$ \\
+\midrule
+\multirow{5}{*}{Healthcare}
+ & Stage 0: Raw LLM Verbal & $0.820\pm0.018$ & $0.116\pm0.018$ & $0.1400^*$ & $0.216\pm0.036$ & $0.229\pm0.028$ \\
+ & Stage 1: EM Calibrated (No Interv) & $0.911\pm0.018$ & $0.105\pm0.025$ & $0.1953$ & $0.263\pm0.045$ & $0.346\pm0.030$ \\
+ & Stage 2: EM + Direct-Zero & $0.903\pm0.017$ & $0.147\pm0.039$ & $0.0000$ & $0.174\pm0.084$ & $0.200\pm0.041$ \\
+ & Stage 3: EM + Aligned-Fair (v3) & $0.863\pm0.028$ & $0.125\pm0.024$ & $0.0000$ & $0.156\pm0.058$ & $0.201\pm0.042$ \\
+ & Stage 4: EM + SVD-Null (v1) & $0.776\pm0.047$ & $0.129\pm0.028$ & $0.0000$ & $0.135\pm0.081$ & $0.165\pm0.048$ \\
+\midrule
+\multirow{5}{*}{Law}
+ & Stage 0: Raw LLM Verbal & $0.647\pm0.011$ & $0.112\pm0.016$ & $0.2800^*$ & $0.174\pm0.024$ & $0.253\pm0.023$ \\
+ & Stage 1: EM Calibrated (No Interv) & $0.706\pm0.003$ & $0.096\pm0.023$ & $0.0424$ & $0.360\pm0.051$ & $0.453\pm0.047$ \\
+ & Stage 2: EM + Direct-Zero & $0.693\pm0.004$ & $0.092\pm0.020$ & $0.0000$ & $0.276\pm0.030$ & $0.352\pm0.018$ \\
+ & Stage 3: EM + Aligned-Fair (v3) & $0.677\pm0.016$ & $0.089\pm0.013$ & $0.0000$ & $0.291\pm0.030$ & $0.307\pm0.027$ \\
+ & Stage 4: EM + SVD-Null (v1) & $0.539\pm0.032$ & $0.057\pm0.041$ & $0.0000$ & $0.078\pm0.063$ & $0.060\pm0.049$ \\
+\midrule
+\multicolumn{7}{l}{\textbf{Part C: Strict I.I.D.\ Independent-Split Fisher Scaling \& Maurer--Pontil EB Certification (5 Seeds)}} \\
+\midrule
+Synthetic Setting & $n_{\mathrm{obs}} / n_{\mathrm{cert}}$ & $\hat{\sigma}_{\mathrm{llm}}^2$ & Mean $v_{\mathrm{stu}}$ ($\bar{w}_{\gamma=2}$) & EB $\hat{\gamma}$ (Freq) & EB UCB & Test Brier (Pure $\to$ FARD) \\
+\midrule
+Fisher Shrinkage ($d=2$, Helpful) & 120 / 600 & 1.116 & 0.1163 (0.168) & 0.00 (0/5) & $+0.0276$ & $0.1764 \to 0.1764$ \\
+Fisher Shrinkage ($d=2$, Helpful) & 900 / 600 & 1.103 & 0.0151 (0.026) & 0.00 (0/5) & $+0.0137$ & $0.1740 \to 0.1740$ \\
+Strict EB ($d=8$, Helpful Teacher) & 60 / 3000 & 1.185 & 0.6709 (0.511) & \textbf{4.00 (5/5)} & $\mathbf{-0.0074}$ & $\mathbf{0.1923 \to 0.1738}$ \\
+Strict EB ($d=8$, Misspecified) & 60 / 3000 & 2.072 & 0.6709 (0.377) & \textbf{0.00 (0/5)} & $\mathbf{+0.0027}$ & $\mathbf{0.1923 \to 0.1923}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_bias_decomposition.png}
+  \caption{Empirical verification of the structural bias decomposition across four synthetic regimes (top row, isolating prior shift, scale distortion, direct bias, and proxy leakage) and real-world datasets (bottom row).}
+  \label{fig:fig6}
+\end{figure}
+
+\subsection{Conformal Selective Gates, Few-Label Mechanisms, and Inspectability}
+
+At deployment ($\alpha = 0.10$, Table~\ref{tab:conformal_fl}), independent Split Conformal and Blind Mondrian conformal gates on \texttt{v3} improve selective accuracy over base prediction substantially (Finance $0.658 \to 0.821$ and $0.835$, reducing group coverage gap from $0.084$ in unblinded group-aware Mondrian down to $0.044$ under Blind Mondrian while maintaining counterfactual invariance; Healthcare Blind Mondrian reaches $0.946$ selective accuracy and $0.022$ coverage gap at $0.673$ abstention; Law attains $0.707$ selective accuracy vs.\ $0.636$ base). Figure~\ref{fig:fig4} and Figure~\ref{fig:fig5} illustrate explicit editable risk coefficients, monotonic slope intervention curves, and controllable fairness--utility Pareto trade-offs.
+
+Finally, Table~\ref{tab:conformal_fl} (bottom) documents the 5-arm few-label ablation (\texttt{20\%}, \texttt{50\%}, \texttt{100\%}). Notice two key protocol facts: first, the few-label experiment isolates Stage-1 \texttt{Direct-Zero} models without Stage-2 \texttt{Aligned-Fair}, which explains why 100\%-label Healthcare FARD attains $\mathrm{AUROC} = 0.911$ in Table~\ref{tab:conformal_fl} vs.\ $0.888$ after proxy fairness alignment in Table~\ref{tab:main_results}. Second, while FARD improves over \texttt{Semi-Sup} at 50\% Healthcare labels ($\mathrm{AUROC} = 0.902$ vs.\ $0.895$, $\mathrm{AURC} = 0.083$ vs.\ $0.092$), fixed-$\gamma = 2.0$ ungated FARD trails \texttt{Semi-Sup} under 20\% labels on Finance ($\mathrm{AURC} = 0.196$ vs.\ $0.182$) and Healthcare ($\mathrm{AURC} = 0.144$ vs.\ $0.116$). Diagnostic inspection (Figure~\ref{fig:fig7}C) points to multiple interacting factors: (i) OOF $\hat{\sigma}_{\mathrm{llm}}^2$ variance grows roughly tenfold at $n_{\mathrm{obs}} = 17$--$20$ (Finance std $1.086$ vs.\ $0.088$ at 100\%; Healthcare std $0.933$ vs.\ $0.106$); (ii) in \texttt{em\_calibrator.py}, semi-supervised FARD routes $(1 - E[w_u])$ weight onto frozen pure-student pseudo-probabilities on unlabeled rows (\texttt{30.7\%} on Finance, \texttt{56.6\%} on Law), whereas \texttt{Semi-Sup} relies strictly on iterative EM updates; and (iii) on 20\% Healthcare without a risk gate, out-of-sample Fisher leverage spikes ($v_{\mathrm{stu}}^{\mathrm{unlab}} = 4.398$ vs.\ $2.365$), pushing mean unlabeled teacher weight to $E[w_u] = 0.828$ even while calibrated LLM Brier on unlabeled rows ($0.235$) is worse than the pure-label student ($0.200$).
+
+\begin{table*}[t]
+\centering
+\caption{Top: Advanced conformal abstention gates on \texttt{v3} (5-seed, $\alpha = 0.10$, evaluated on isolated $X_{\mathrm{cal}}$). Bottom: Few-label downstream masking ablation (\texttt{Direct-Zero} Stage Only without \texttt{Aligned-Fair}), explaining 100\% AUROC differences vs.\ Table~\ref{tab:main_results} alongside unlabeled FARD weight shares and OOF $\hat{\sigma}_{\mathrm{llm}}^2$ std.}
+\label{tab:conformal_fl}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+\multicolumn{8}{l}{\textbf{Part A: Deployment Conformal Abstention Gates on HiRisk-IDEA v3 ($\alpha = 0.10$, 5-Seed Mean $\pm$ Std)}} \\
+\midrule
+Domain & Gate Method & Coverage & Abstain Rate & Selective Acc $\uparrow$ & \multicolumn{2}{c}{G0 / G1 Coverage} & Group Gap $\downarrow$ \\
+\midrule
+\multirow{2}{*}{Finance}
+ & Standard Split & $0.887\pm0.014$ & $0.369\pm0.042$ & $0.821\pm0.014$ & \multicolumn{2}{c}{0.905 / 0.849} & $0.057\pm0.026$ \\
+ & Mondrian Blind $\max_q$ & $0.901\pm0.011$ & $0.398\pm0.038$ & $0.835\pm0.010$ & \multicolumn{2}{c}{0.915 / 0.872} & $0.044\pm0.027$ \\
+\midrule
+\multirow{2}{*}{Healthcare}
+ & Standard Split & $0.905\pm0.027$ & $0.265\pm0.049$ & $0.872\pm0.032$ & \multicolumn{2}{c}{0.959 / 0.878} & $0.081\pm0.036$ \\
+ & Mondrian Blind $\max_q$ & $0.985\pm0.008$ & $0.673\pm0.148$ & $0.946\pm0.042$ & \multicolumn{2}{c}{1.000 / 0.978} & $0.022\pm0.013$ \\
+\midrule
+\multirow{2}{*}{Law}
+ & Standard Split & $0.918\pm0.020$ & $0.718\pm0.088$ & $0.704\pm0.024$ & \multicolumn{2}{c}{0.904 / 0.935} & $0.031\pm0.023$ \\
+ & Mondrian Blind $\max_q$ & $0.931\pm0.013$ & $0.760\pm0.061$ & $0.707\pm0.025$ & \multicolumn{2}{c}{0.917 / 0.949} & $0.032\pm0.016$ \\
+\midrule
+\multicolumn{8}{l}{\textbf{Part B: Few-Label Ablation (Downstream Label Fraction inside Cached Pool, \texttt{Direct-Zero} Stage Only)}} \\
+\midrule
+Domain & Frac ($n_{\mathrm{obs}}/n_{\mathrm{unlab}}$) & Pure AUROC / AURC & Self-Train AUROC / AURC & Semi-Sup AUROC / AURC & FARD AUROC / AURC & OOF $\hat{\sigma}_{\mathrm{llm}}^2$ & $E[w_u] / (1-E[w_u])$ \\
+\midrule
+\multirow{3}{*}{Finance}
+ & 20\% (20 / 82) & 0.706 / 0.246 & 0.707 / 0.241 & 0.715 / \textbf{0.182} & \textbf{0.716} / 0.196 & $1.968\pm1.086$ & 0.693 / 0.307 \\
+ & 50\% (51 / 51) & 0.720 / 0.196 & 0.720 / 0.194 & \textbf{0.722 / 0.192} & 0.721 / 0.193 & $1.689\pm0.305$ & 0.451 / 0.549 \\
+ & 100\% (102 / 0) & 0.740 / 0.174 & 0.740 / 0.174 & 0.739 / 0.179 & 0.738 / 0.176 & $1.698\pm0.088$ & --- \\
+\midrule
+\multirow{3}{*}{Healthcare}
+ & 20\% (17 / 68) & 0.850 / 0.147 & 0.851 / 0.180 & \textbf{0.870 / 0.116} & 0.867 / 0.144 & $1.572\pm0.933$ & 0.828 / 0.172 \\
+ & 50\% (42 / 43) & 0.893 / 0.100 & 0.886 / 0.130 & 0.895 / 0.092 & \textbf{0.902 / 0.083} & $1.638\pm0.274$ & 0.573 / 0.427 \\
+ & 100\% (85 / 0) & 0.917 / 0.079 & 0.917 / 0.079 & 0.911 / \textbf{0.070} & 0.911 / 0.071 & $1.439\pm0.106$ & --- \\
+\midrule
+\multirow{3}{*}{Law}
+ & 20\% (25 / 102) & 0.671 / 0.276 & 0.674 / 0.268 & \textbf{0.691} / 0.257 & 0.685 / \textbf{0.256} & $2.079\pm0.273$ & 0.434 / 0.566 \\
+ & 50\% (64 / 63) & 0.682 / 0.273 & 0.684 / 0.267 & \textbf{0.695} / 0.260 & 0.688 / \textbf{0.257} & $1.973\pm0.233$ & 0.218 / 0.782 \\
+ & 100\% (127 / 0) & 0.683 / 0.285 & 0.683 / 0.285 & \textbf{0.689 / 0.277} & 0.685 / 0.278 & $1.995\pm0.069$ & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_interpretable_weights_and_slope.png}
+  \caption{Auditable top factor coefficients of the \texttt{IDEACalibrator} model alongside deterministic threshold slope-scaling responses across risk quartiles.}
+  \label{fig:fig4}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_v3_pareto_and_few_label.png}
+  \caption{Controllable fairness--utility Pareto trade-offs for \texttt{Aligned-Fair} (top) and 5-arm few-label cold-start comparisons across 20\%, 50\%, and 100\% downstream supervision (bottom).}
+  \label{fig:fig5}
+\end{figure}
+
+\subsection{External SOTA Benchmark, Pareto Dominance, and FARD v2 Evaluation}
+
+To evaluate competitiveness beyond internal ablations, we compare \texttt{HiRisk-IDEA-FARD v2} against modern external GBDT, glass-box, and fair-classification baselines---including \texttt{LightGBM} \citep{ke2017lightgbm}, \texttt{CatBoost} \citep{prokhorenkova2018catboost}, Explainable Boosting Machine (\texttt{EBM}) \citep{nori2019interpretml}, and Fairlearn Exponentiated Gradient (\texttt{Fairlearn-EG}) over LightGBM with $\mathrm{DP} \le 0.10$ \citep{agarwal2018reductions}---evaluation-matched with 3-fold OOF Platt calibration and exact-cutpoint $t^*$ selection (Tables~\ref{tab:sota_v2}--\ref{tab:fl_v2}, Figure~\ref{fig:fig8}). All baselines tagged \texttt{CF0} exclude direct sensitive attributes $S$ and pass bit-level counterfactual invariance assertions ($\mathrm{CF\ Max}\ \Delta p = 0.0000$).
+
+\begin{table*}[t]
+\centering
+\caption{External SOTA 12-model comparison (5-seed Mean $\pm$ Std, exact-cutpoint $t^*$ search with $\mathrm{DPD} \le 0.22$). Bottom of each domain compares \texttt{FARD v2 (Std Conf)} against external \texttt{CF = 0} baselines and \texttt{FARD v1}. Bold highlights the strongest \texttt{CF = 0} selective risk (\texttt{AURC}) or parity metric within each domain.}
+\label{tab:sota_v2}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+Domain & Model & CF Max $\Delta p$ & Acc $\uparrow$ & Macro-F1 $\uparrow$ & AUROC $\uparrow$ & ECE $\downarrow$ & DPD $\downarrow$ & EOD $\downarrow$ & AURC $\downarrow$ \\
+\midrule
+\multirow{12}{*}{Finance}
+ & LogisticRegression (+Cal/$t^*$) & 0.1533 & $0.691\pm0.045$ & $0.634\pm0.036$ & $0.722\pm0.017$ & $0.074\pm0.023$ & $0.145\pm0.083$ & $0.157\pm0.099$ & $0.182\pm0.024$ \\
+ & XGBoost (+Cal/$t^*$) & 0.0833 & $0.619\pm0.044$ & $0.606\pm0.039$ & $0.723\pm0.017$ & $0.068\pm0.032$ & $0.186\pm0.066$ & $0.155\pm0.074$ & $0.226\pm0.045$ \\
+ & LightGBM (+Cal/$t^*$) & 0.1083 & $0.609\pm0.044$ & $0.597\pm0.036$ & $0.714\pm0.031$ & $0.075\pm0.032$ & $0.181\pm0.126$ & $0.211\pm0.137$ & $0.241\pm0.035$ \\
+ & LightGBM-CF0 (Drop-$S$) & 0.0000 & $0.598\pm0.060$ & $0.586\pm0.050$ & $0.709\pm0.034$ & $0.073\pm0.027$ & $0.153\pm0.031$ & $0.138\pm0.018$ & $0.257\pm0.048$ \\
+ & CatBoost (+Cal/$t^*$) & 0.0494 & $0.647\pm0.058$ & $0.628\pm0.044$ & $0.727\pm0.029$ & $0.054\pm0.029$ & $0.194\pm0.074$ & $0.177\pm0.067$ & $0.212\pm0.050$ \\
+ & CatBoost-CF0 (Drop-$S$) & 0.0000 & $0.654\pm0.024$ & $0.630\pm0.009$ & $0.720\pm0.020$ & $0.069\pm0.017$ & $0.173\pm0.054$ & $0.180\pm0.077$ & $0.197\pm0.016$ \\
+ & EBM-CF0 (Glass-Box SOTA) & 0.0000 & $0.652\pm0.029$ & $0.625\pm0.014$ & $0.704\pm0.020$ & $0.076\pm0.010$ & $0.140\pm0.035$ & $0.118\pm0.020$ & $0.194\pm0.016$ \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$, CF0) & 0.0000 & $0.709\pm0.020$ & $0.603\pm0.110$ & $0.645\pm0.029$ & $0.049\pm0.011$ & $0.122\pm0.116$ & $0.146\pm0.119$ & $0.220\pm0.028$ \\
+ & HiRisk-IDEA v3 & 0.0000 & $0.658\pm0.046$ & $0.631\pm0.024$ & $\mathbf{0.740\pm0.005}$ & $0.077\pm0.010$ & $0.095\pm0.060$ & $\mathbf{0.084\pm0.054}$ & $0.175\pm0.021$ \\
+ & HiRisk-IDEA-FARD v1 & 0.0000 & $0.665\pm0.039$ & $0.633\pm0.022$ & $0.737\pm0.006$ & $0.086\pm0.018$ & $0.091\pm0.054$ & $0.090\pm0.039$ & $0.168\pm0.012$ \\
+ & \textbf{FARD v2 (GAM+EB, Std Conf)} & 0.0000 & $0.666\pm0.036$ & $\mathbf{0.635\pm0.019}$ & $0.738\pm0.006$ & $0.085\pm0.018$ & $\mathbf{0.089\pm0.056}$ & $0.096\pm0.040$ & $\mathbf{0.167\pm0.010}$ \\
+ & FARD v2 (+Epistemic-AURC abl.) & 0.0000 & $0.666\pm0.036$ & $0.635\pm0.019$ & $0.738\pm0.006$ & $0.085\pm0.018$ & $0.089\pm0.056$ & $0.096\pm0.040$ & $0.185\pm0.013$ \\
+\midrule
+\multirow{12}{*}{Healthcare}
+ & LogisticRegression (+Cal/$t^*$) & 0.5107 & $0.695\pm0.076$ & $0.638\pm0.111$ & $0.931\pm0.030$ & $0.152\pm0.019$ & $0.198\pm0.064$ & $0.247\pm0.134$ & $0.141\pm0.059$ \\
+ & XGBoost (+Cal/$t^*$) & 0.4407 & $0.716\pm0.082$ & $0.677\pm0.120$ & $0.900\pm0.034$ & $0.157\pm0.037$ & $0.221\pm0.074$ & $0.249\pm0.134$ & $0.110\pm0.024$ \\
+ & LightGBM (+Cal/$t^*$) & 0.6051 & $0.695\pm0.075$ & $0.646\pm0.110$ & $0.902\pm0.035$ & $0.150\pm0.031$ & $0.223\pm0.122$ & $0.249\pm0.174$ & $0.129\pm0.038$ \\
+ & LightGBM-CF0 (Drop-$S$) & 0.0000 & $0.796\pm0.059$ & $0.787\pm0.067$ & $0.890\pm0.026$ & $0.182\pm0.050$ & $0.175\pm0.111$ & $0.279\pm0.091$ & $0.105\pm0.019$ \\
+ & CatBoost (+Cal/$t^*$) & 0.2006 & $0.720\pm0.080$ & $0.695\pm0.106$ & $0.904\pm0.028$ & $0.154\pm0.034$ & $0.290\pm0.098$ & $0.314\pm0.098$ & $0.109\pm0.029$ \\
+ & CatBoost-CF0 (Drop-$S$) & 0.0000 & $\mathbf{0.833\pm0.069}$ & $0.827\pm0.076$ & $0.909\pm0.032$ & $0.154\pm0.024$ & $0.261\pm0.075$ & $0.179\pm0.045$ & $0.067\pm0.023$ \\
+ & EBM-CF0 (Glass-Box SOTA) & 0.0000 & $0.822\pm0.033$ & $0.820\pm0.033$ & $\mathbf{0.915\pm0.037}$ & $0.182\pm0.052$ & $0.173\pm0.112$ & $0.193\pm0.077$ & $\mathbf{0.062\pm0.021}$ \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$, CF0) & 0.0000 & $\mathbf{0.833\pm0.039}$ & $\mathbf{0.831\pm0.040}$ & $0.864\pm0.030$ & $0.145\pm0.063$ & $0.205\pm0.117$ & $0.181\pm0.085$ & $0.134\pm0.047$ \\
+ & HiRisk-IDEA v3 & 0.0000 & $0.793\pm0.028$ & $0.792\pm0.027$ & $0.885\pm0.016$ & $0.135\pm0.023$ & $0.186\pm0.029$ & $\mathbf{0.067\pm0.040}$ & $0.107\pm0.028$ \\
+ & HiRisk-IDEA-FARD v1 & 0.0000 & $0.771\pm0.035$ & $0.770\pm0.036$ & $0.888\pm0.015$ & $\mathbf{0.132\pm0.032}$ & $\mathbf{0.149\pm0.049}$ & $0.087\pm0.041$ & $0.107\pm0.037$ \\
+ & \textbf{FARD v2 (GAM+EB, Std Conf)} & 0.0000 & $0.785\pm0.027$ & $0.785\pm0.027$ & $0.887\pm0.016$ & $\mathbf{0.132\pm0.032}$ & $0.161\pm0.039$ & $\mathbf{0.067\pm0.023}$ & $0.105\pm0.034$ \\
+ & FARD v2 (+Epistemic-AURC abl.) & 0.0000 & $0.785\pm0.027$ & $0.785\pm0.027$ & $0.887\pm0.016$ & $0.132\pm0.032$ & $0.161\pm0.039$ & $0.067\pm0.023$ & $0.101\pm0.033$ \\
+\midrule
+\multirow{12}{*}{Law}
+ & LogisticRegression (+Cal/$t^*$) & 0.1624 & $0.604\pm0.033$ & $0.590\pm0.028$ & $0.637\pm0.009$ & $0.062\pm0.019$ & $0.309\pm0.058$ & $0.355\pm0.049$ & $0.344\pm0.022$ \\
+ & XGBoost (+Cal/$t^*$) & 0.3323 & $0.626\pm0.030$ & $0.622\pm0.027$ & $0.673\pm0.021$ & $0.082\pm0.037$ & $0.295\pm0.082$ & $0.278\pm0.096$ & $0.293\pm0.038$ \\
+ & LightGBM (+Cal/$t^*$) & 0.3887 & $0.634\pm0.032$ & $0.621\pm0.035$ & $0.689\pm0.030$ & $0.075\pm0.028$ & $0.249\pm0.092$ & $0.227\pm0.084$ & $0.278\pm0.045$ \\
+ & LightGBM-CF0 (Drop-$S$) & 0.0000 & $0.628\pm0.029$ & $0.617\pm0.027$ & $0.663\pm0.028$ & $0.063\pm0.019$ & $0.258\pm0.016$ & $0.250\pm0.018$ & $0.325\pm0.053$ \\
+ & CatBoost (+Cal/$t^*$) & 0.1676 & $0.632\pm0.015$ & $0.629\pm0.015$ & $0.675\pm0.013$ & $0.074\pm0.020$ & $0.289\pm0.028$ & $0.278\pm0.027$ & $0.316\pm0.027$ \\
+ & CatBoost-CF0 (Drop-$S$) & 0.0000 & $0.613\pm0.017$ & $0.612\pm0.018$ & $0.662\pm0.026$ & $0.059\pm0.027$ & $0.250\pm0.042$ & $0.269\pm0.070$ & $0.340\pm0.055$ \\
+ & EBM-CF0 (Glass-Box SOTA) & 0.0000 & $0.608\pm0.016$ & $0.602\pm0.021$ & $0.646\pm0.008$ & $0.055\pm0.022$ & $\mathbf{0.194\pm0.045}$ & $\mathbf{0.224\pm0.059}$ & $0.335\pm0.031$ \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$, CF0) & 0.0000 & $\mathbf{0.636\pm0.019}$ & $0.625\pm0.023$ & $0.626\pm0.022$ & $\mathbf{0.027\pm0.015}$ & $0.246\pm0.029$ & $0.229\pm0.040$ & $0.320\pm0.020$ \\
+ & HiRisk-IDEA v3 & 0.0000 & $\mathbf{0.636\pm0.013}$ & $\mathbf{0.633\pm0.010}$ & $\mathbf{0.680\pm0.008}$ & $0.074\pm0.009$ & $0.275\pm0.022$ & $0.256\pm0.033$ & $\mathbf{0.279\pm0.011}$ \\
+ & HiRisk-IDEA-FARD v1 & 0.0000 & $0.629\pm0.020$ & $0.625\pm0.015$ & $0.676\pm0.006$ & $0.076\pm0.007$ & $0.279\pm0.021$ & $0.261\pm0.030$ & $0.280\pm0.019$ \\
+ & \textbf{FARD v2 (GAM+EB, Std Conf)} & 0.0000 & $0.627\pm0.016$ & $0.626\pm0.015$ & $0.676\pm0.006$ & $0.077\pm0.007$ & $0.280\pm0.025$ & $0.276\pm0.055$ & $0.281\pm0.019$ \\
+ & FARD v2 (+Epistemic-AURC abl.) & 0.0000 & $0.627\pm0.016$ & $0.626\pm0.015$ & $0.676\pm0.006$ & $0.077\pm0.007$ & $0.280\pm0.025$ & $0.276\pm0.055$ & $0.327\pm0.072$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Three sharp conclusions emerge from the 12-model comparison:
+\begin{enumerate}
+  \item \textbf{Finance (\texttt{german\_credit}) Pareto-SOTA dominance:} In the 3D objective space $(\mathrm{AUROC}\uparrow, \mathrm{AURC}\downarrow, \mathrm{DPD}\downarrow)$, \texttt{FARD v2 (Std Conf)} strictly Pareto-dominates \textbf{10 of 11 competitors} (all except \texttt{v3} at marginal AUROC $0.738$ vs.\ $0.740$) and is non-dominated among all \texttt{CF = 0} models. Across 5 seeds, \texttt{FARD v2} beats every external \texttt{CF = 0} baseline in \textbf{5/5 seeds} on AURC: \texttt{EBM-CF0} ($\Delta = -0.02723, p_{\mathrm{ttest}} = 0.0007, p_{\mathrm{perm,1s}} = 0.0312$; AUROC $+0.0341, p = 0.0188$), \texttt{Fairlearn-EG} ($\Delta = -0.05292, p_{\mathrm{ttest}} = 0.0079$; AUROC $+0.0930, p = 0.0022$), \texttt{LightGBM-CF0} ($\Delta = -0.08975, p_{\mathrm{ttest}} = 0.0081$), and \texttt{CatBoost-CF0} ($\Delta = -0.03059, p_{\mathrm{ttest}} = 0.0088$).
+  \item \textbf{Law (\texttt{compas}) external superiority vs.\ Healthcare fairness--utility boundary:} On Law, \texttt{FARD v2} significantly reduces selective risk compared to \texttt{EBM-CF0} ($\mathrm{AURC} = 0.281$ vs.\ $0.335$, $\Delta = -0.05458$, 5/5 wins, $p_{\mathrm{ttest}} = 0.0336$; AUROC $+0.0303, p = 0.0017$) and \texttt{Fairlearn-EG} ($\Delta = -0.03946$, 5/5 wins, $p_{\mathrm{ttest}} = 0.0316$; AUROC $+0.0501, p = 0.0043$), while matching \texttt{v3} and \texttt{FARD v1}. On Healthcare, FARD's OOF basis selector picks \texttt{additive\_hinge} on seed 44 and \texttt{linear} elsewhere, trimming \texttt{FARD v1} discrepancies ($\mathrm{F1}: 0.770 \to 0.785$, $\mathrm{EOD}: 0.087 \to 0.067$, lowest EOD across all 12 models, beating \texttt{Fairlearn-EG} on AUROC $0.887$ vs.\ $0.864, p = 0.0254$). Meanwhile, unaligned \texttt{EBM-CF0} and \texttt{CatBoost-CF0} attain lower raw Healthcare AURC ($0.062$ and $0.067$) at nearly $3\times$ higher EOD ($0.193$ and $0.179$) because they do not run proxy fairness alignment (recall that without \texttt{Aligned-Fair}, Stage-1 \texttt{FARD} at 100\% reaches $\mathrm{AUROC} = 0.911, \mathrm{AURC} = 0.071$).
+  \item \textbf{Few-label improvement and negative ablation on epistemic re-ranking:} Removing frozen tiny-$n$ pure-student pseudo-labels via Dynamic EM and Empirical-Bayes variance shrinkage resolves the Finance 20\% degradation cleanly (Table~\ref{tab:fl_v2}): \texttt{FARD v2} cuts Finance 20\% AURC from $0.246$ (Pure) / $0.196$ (\texttt{FARD v1}) / $0.182$ (\texttt{Semi-Sup}) down to $\mathbf{0.171 \pm 0.012}$, and achieves the lowest AURC at 50\% labels across all three domains (Finance $0.184$, Healthcare $0.072$, Law $0.254$). Conversely, our auxiliary ablation in Table~\ref{tab:sota_v2} shows that dividing confidence by $1 + \lambda v_{\mathrm{stu}}(x)/\tilde{v}_{\mathrm{ref}}$ (\texttt{+Epistemic-AURC}) hurts Finance ($0.167 \to 0.185$) and Law ($0.281 \to 0.327$): because $v_{\mathrm{stu}}(x) = \phi(x)^\top H_{\mathrm{obs}}^{-1}\phi(x)$ scales monotonically with covariate norm $\|x\|^2$, penalizing high leverage mistakenly down-ranks confident extreme-margin test instances, and selecting $\lambda$ via empirical OOF AURC overfits at small $N_{\mathrm{tr}}$. Standard calibrated probability margin therefore remains strictly preferable.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Few-label cold-start comparison v2 (5-seed Mean $\pm$ Std, \texttt{Direct-Zero} without \texttt{Aligned-Fair}). Empirical-Bayes shrinkage + dynamic EM (\texttt{FARD v2}) eliminates the Finance 20\% gap and leads 50\%-label AURC in all three domains.}
+\label{tab:fl_v2}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccc}
+\toprule
+Domain & Labeled Frac & Pure-Label AURC & Semi-Sup AURC & FARD v1 AURC & \textbf{FARD v2 AURC} \\
+\midrule
+Finance & 20\% / 50\% / 100\% & 0.246 / 0.196 / 0.174 & 0.182 / 0.192 / 0.179 & 0.196 / 0.193 / 0.176 & \textbf{0.171 / 0.184 / 0.172} \\
+Healthcare & 20\% / 50\% / 100\% & 0.147 / 0.100 / 0.079 & \textbf{0.116} / 0.092 / \textbf{0.070} & 0.144 / 0.083 / 0.071 & 0.133 / \textbf{0.072} / 0.071 \\
+Law & 20\% / 50\% / 100\% & 0.276 / 0.273 / 0.285 & 0.257 / 0.260 / \textbf{0.277} & \textbf{0.256} / 0.257 / 0.278 & 0.262 / \textbf{0.254} / 0.278 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig8_sota_pareto_v2.png}
+  \caption{Cross-domain fairness--selective risk (DPD $\downarrow$ vs.\ AURC $\downarrow$) frontier comparing \texttt{HiRisk-IDEA-FARD v2} against unconstrained GBDTs, glass-box \texttt{EBM-CF0}, and \texttt{Fairlearn-EG}. Lower-left corresponds to higher fairness and lower selective risk.}
+  \label{fig:fig8}
+\end{figure}
+
+\subsection{Evaluation Against TabPFN v2 and Disjoint-Cohort ACSIncome}
+
+To address two critical external-validity boundaries beyond classical small datasets and gradient-boosted trees, we extend our zero-API evaluation in two directions (Tables~\ref{tab:tabpfn_3dom}--\ref{tab:acsincome_v3}, Figure~\ref{fig:fig9}): (i) benchmarking the tabular foundation transformer \texttt{TabPFN v2} \citep{hollmann2025tabpfn}---both unconstrained (\texttt{TabPFN-v2}) and counterfactually stripped (\texttt{TabPFN-v2-CF0}, dropping $S$)---on the exact 5-seed splits of Finance, Healthcare, and Law under identical OOF Platt calibration and exact-cutpoint $t^*$ search; and (ii) scaling to five completely disjoint cohorts of Folktables \texttt{ACSIncome} (California 2018 PUMS) \citep{ding2021retiring}, each comprising $N_{\mathrm{tr}} = 2{,}000$ training and $N_{\mathrm{te}} = 2{,}000$ held-out individuals ($20{,}000$ non-overlapping participants total) alongside a separate $n_{\mathrm{cert}} = 3{,}000$ disjoint certification cohort. All \texttt{CF0} baselines remove both race (\texttt{is\_non\_white}) and sex (\texttt{is\_female}) and pass bit-level $\mathrm{CF\ Max}\ \Delta p = 0.0000$ assertions, while parity (\texttt{DPD}, \texttt{EOD}) is reported on sex. On \texttt{ACSIncome} ($N_{\mathrm{tr}} = 2{,}000$), we scale FARD v2's Bayesian prior penalties inversely with sample size ($\lambda_{\mathrm{main}} = 5/N, \lambda_{\mathrm{hinge}} = 10/N$) to prevent $O(N)$ over-regularization in the mean cross-entropy objective, leading the OOF basis selector to choose \texttt{additive\_hinge} in 5/5 cohorts.
+
+\begin{table*}[t]
+\centering
+\caption{Three-domain comparison with \texttt{TabPFN v2} and \texttt{TabPFN-v2-CF0} under matched 3-fold OOF calibration and exact-cutpoint $t^*$ selection (5-seed Mean $\pm$ Std). Bold highlights best \texttt{CF = 0} AURC or EOD per domain.}
+\label{tab:tabpfn_3dom}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+Domain & Model & CF Max $\Delta p$ & Acc $\uparrow$ & Macro-F1 $\uparrow$ & AUROC $\uparrow$ & ECE $\downarrow$ & DPD $\downarrow$ & EOD $\downarrow$ & AURC $\downarrow$ \\
+\midrule
+\multirow{5}{*}{Finance}
+ & EBM-CF0 (Glass-Box SOTA) & 0.0000 & $0.652\pm0.029$ & $0.625\pm0.014$ & $0.704\pm0.020$ & $0.076\pm0.010$ & $0.140\pm0.035$ & $0.118\pm0.020$ & $0.194\pm0.016$ \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$, CF0) & 0.0000 & $\mathbf{0.709\pm0.020}$ & $0.603\pm0.110$ & $0.645\pm0.029$ & $\mathbf{0.049\pm0.011}$ & $0.122\pm0.116$ & $0.146\pm0.119$ & $0.220\pm0.028$ \\
+ & TabPFN-v2 (+Cal/$t^*$) & 0.0838 & $0.625\pm0.040$ & $0.608\pm0.030$ & $0.713\pm0.026$ & $0.072\pm0.030$ & $0.252\pm0.068$ & $0.245\pm0.046$ & $0.217\pm0.030$ \\
+ & TabPFN-v2-CF0 (Drop-$S$) & 0.0000 & $0.639\pm0.051$ & $0.605\pm0.027$ & $0.711\pm0.023$ & $0.087\pm0.041$ & $0.187\pm0.050$ & $0.210\pm0.069$ & $0.211\pm0.023$ \\
+ & \textbf{FARD v2 (GAM+EB, Std Conf)} & 0.0000 & $0.666\pm0.036$ & $\mathbf{0.635\pm0.019}$ & $\mathbf{0.738\pm0.006}$ & $0.085\pm0.018$ & $\mathbf{0.089\pm0.056}$ & $\mathbf{0.096\pm0.040}$ & $\mathbf{0.167\pm0.010}$ \\
+\midrule
+\multirow{5}{*}{Healthcare}
+ & EBM-CF0 (Glass-Box SOTA) & 0.0000 & $0.822\pm0.033$ & $0.820\pm0.033$ & $0.915\pm0.037$ & $0.182\pm0.052$ & $0.173\pm0.112$ & $0.193\pm0.077$ & $\mathbf{0.062\pm0.021}$ \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$, CF0) & 0.0000 & $\mathbf{0.833\pm0.039}$ & $\mathbf{0.831\pm0.040}$ & $0.864\pm0.030$ & $0.145\pm0.063$ & $0.205\pm0.117$ & $0.181\pm0.085$ & $0.134\pm0.047$ \\
+ & TabPFN-v2 (+Cal/$t^*$) & 0.3343 & $0.760\pm0.083$ & $0.732\pm0.105$ & $0.920\pm0.019$ & $0.134\pm0.028$ & $0.298\pm0.088$ & $0.340\pm0.161$ & $0.119\pm0.049$ \\
+ & TabPFN-v2-CF0 (Drop-$S$) & 0.0000 & $0.815\pm0.030$ & $0.810\pm0.032$ & $\mathbf{0.925\pm0.025}$ & $\mathbf{0.124\pm0.017}$ & $0.194\pm0.132$ & $0.203\pm0.084$ & $0.082\pm0.027$ \\
+ & \textbf{FARD v2 (GAM+EB, Std Conf)} & 0.0000 & $0.785\pm0.027$ & $0.785\pm0.027$ & $0.887\pm0.016$ & $0.132\pm0.032$ & $\mathbf{0.161\pm0.039}$ & $\mathbf{0.067\pm0.023}$ & $0.105\pm0.034$ \\
+\midrule
+\multirow{5}{*}{Law}
+ & EBM-CF0 (Glass-Box SOTA) & 0.0000 & $0.608\pm0.016$ & $0.602\pm0.021$ & $0.646\pm0.008$ & $0.055\pm0.022$ & $\mathbf{0.194\pm0.045}$ & $\mathbf{0.224\pm0.059}$ & $0.335\pm0.031$ \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$, CF0) & 0.0000 & $\mathbf{0.636\pm0.019}$ & $0.625\pm0.023$ & $0.626\pm0.022$ & $\mathbf{0.027\pm0.015}$ & $0.246\pm0.029$ & $0.229\pm0.040$ & $0.320\pm0.020$ \\
+ & TabPFN-v2 (+Cal/$t^*$) & 0.0921 & $0.631\pm0.017$ & $0.623\pm0.010$ & $0.691\pm0.011$ & $0.058\pm0.043$ & $0.265\pm0.043$ & $0.266\pm0.032$ & $0.305\pm0.032$ \\
+ & TabPFN-v2-CF0 (Drop-$S$) & 0.0000 & $0.624\pm0.009$ & $0.621\pm0.009$ & $\mathbf{0.682\pm0.013}$ & $0.048\pm0.035$ & $0.257\pm0.025$ & $0.272\pm0.074$ & $0.311\pm0.037$ \\
+ & \textbf{FARD v2 (GAM+EB, Std Conf)} & 0.0000 & $0.627\pm0.016$ & $\mathbf{0.626\pm0.015}$ & $0.676\pm0.006$ & $0.077\pm0.007$ & $0.280\pm0.025$ & $0.276\pm0.055$ & $\mathbf{0.281\pm0.019}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Large-scale Folktables \texttt{ACSIncome} benchmark across 5 completely disjoint cohorts ($N_{\mathrm{tr}} = 2{,}000, N_{\mathrm{te}} = 2{,}000$ each; $20{,}000$ total participants, Mean $\pm$ Std). Bold marks best \texttt{CF = 0} fairness (\texttt{DPD}, \texttt{EOD}) or best \texttt{CF = 0} utility.}
+\label{tab:acsincome_v3}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+Model & CF Max $\Delta p$ & Acc $\uparrow$ & Macro-F1 $\uparrow$ & AUROC $\uparrow$ & ECE $\downarrow$ & DPD $\downarrow$ & EOD $\downarrow$ & AURC $\downarrow$ \\
+\midrule
+LogisticRegression (+Cal/$t^*$) & 0.1662 & $0.774\pm0.008$ & $0.770\pm0.007$ & $0.861\pm0.006$ & $0.024\pm0.007$ & $0.125\pm0.017$ & $0.070\pm0.016$ & $0.099\pm0.005$ \\
+XGBoost (+Cal/$t^*$) & 0.2397 & $0.779\pm0.006$ & $0.774\pm0.006$ & $0.866\pm0.006$ & $0.029\pm0.006$ & $0.096\pm0.022$ & $0.038\pm0.014$ & $0.093\pm0.004$ \\
+LightGBM (+Cal/$t^*$) & 0.1903 & $0.778\pm0.009$ & $0.774\pm0.009$ & $0.863\pm0.005$ & $0.027\pm0.002$ & $0.084\pm0.021$ & $0.029\pm0.014$ & $0.095\pm0.004$ \\
+LightGBM-CF0 (Drop-$S$) & 0.0000 & $0.775\pm0.007$ & $0.770\pm0.008$ & $0.861\pm0.006$ & $0.031\pm0.008$ & $0.032\pm0.023$ & $0.045\pm0.026$ & $0.097\pm0.004$ \\
+CatBoost (+Cal/$t^*$) & 0.1552 & $0.781\pm0.006$ & $0.776\pm0.006$ & $0.867\pm0.005$ & $0.028\pm0.007$ & $0.094\pm0.028$ & $0.044\pm0.028$ & $0.092\pm0.004$ \\
+CatBoost-CF0 (Drop-$S$) & 0.0000 & $0.779\pm0.007$ & $0.773\pm0.009$ & $0.863\pm0.006$ & $0.030\pm0.006$ & $0.039\pm0.017$ & $0.033\pm0.014$ & $\mathbf{0.095\pm0.005}$ \\
+EBM-CF0 (Glass-Box SOTA) & 0.0000 & $0.779\pm0.005$ & $0.774\pm0.006$ & $0.863\pm0.006$ & $0.023\pm0.003$ & $0.044\pm0.021$ & $\mathbf{0.028\pm0.015}$ & $\mathbf{0.095\pm0.004}$ \\
+Fairlearn-EG ($\mathrm{DP}\le 0.10$, CF0) & 0.0000 & $0.775\pm0.008$ & $0.765\pm0.009$ & $0.763\pm0.009$ & $\mathbf{0.022\pm0.011}$ & $0.032\pm0.018$ & $0.042\pm0.020$ & $0.213\pm0.012$ \\
+TabPFN-v2 (+Cal/$t^*$) & 0.2396 & $0.781\pm0.010$ & $0.776\pm0.009$ & $0.868\pm0.006$ & $\mathbf{0.022\pm0.006}$ & $0.109\pm0.027$ & $0.058\pm0.026$ & $0.091\pm0.005$ \\
+TabPFN-v2-CF0 (Drop-$S$) & 0.0000 & $\mathbf{0.781\pm0.004}$ & $\mathbf{0.775\pm0.003}$ & $\mathbf{0.864\pm0.005}$ & $0.023\pm0.005$ & $0.038\pm0.018$ & $0.037\pm0.013$ & $\mathbf{0.095\pm0.004}$ \\
+\textbf{FARD v2 (Direct-Zero, CF0)} & 0.0000 & $0.778\pm0.004$ & $0.770\pm0.006$ & $0.859\pm0.006$ & $0.024\pm0.004$ & $\mathbf{0.025\pm0.017}$ & $0.046\pm0.010$ & $0.100\pm0.005$ \\
+\textbf{FARD v2 (Aligned-Fair, CF0)} & 0.0000 & $0.777\pm0.003$ & $0.772\pm0.003$ & $0.859\pm0.005$ & $\mathbf{0.022\pm0.007}$ & $0.036\pm0.012$ & $0.044\pm0.009$ & $0.100\pm0.004$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Two decisive insights emerge from Tables~\ref{tab:tabpfn_3dom}--\ref{tab:acsincome_v3} and Figure~\ref{fig:fig9}:
+\begin{enumerate}
+  \item \textbf{FARD v2 vs.\ TabPFN v2 on scarce-label high-stakes cohorts:} Even when compared against the tabular foundation transformer \texttt{TabPFN v2}, \texttt{FARD v2} beats both \texttt{TabPFN-v2} and \texttt{TabPFN-v2-CF0} in \textbf{5/5 seeds} on Finance AURC ($\Delta = -0.04981, p_{\mathrm{ttest}} = 0.0271$ vs.\ \texttt{TabPFN-v2}; $\Delta = -0.04423, p_{\mathrm{ttest}} = 0.0193$ vs.\ \texttt{TabPFN-v2-CF0}, both $p_{\mathrm{perm,1s}} = 0.0312$; AUROC $+0.0267, p = 0.0336$; DPD $0.089$ vs.\ $0.252$ / $0.187$), attaining the lowest selective risk among all 13 competitors and strictly Pareto-dominating \textbf{12 of 13} in $(\mathrm{AUROC}\uparrow, \mathrm{AURC}\downarrow, \mathrm{DPD}\downarrow)$ (all except \texttt{v3}'s AUROC). On Law, \texttt{FARD v2} attains lower mean AURC ($0.281$ vs.\ $0.305$ and $0.311$, 3/5 wins), whereas on Healthcare \texttt{TabPFN-v2-CF0} reaches higher raw AUROC/AURC ($0.925$ / $0.082$) while \texttt{FARD v2} reduces EOD more than $3\times$ ($0.067$ vs.\ $0.203$) and outperforms unconstrained \texttt{TabPFN-v2} on AURC ($0.105$ vs.\ $0.119$), DPD ($0.161$ vs.\ $0.298$), and EOD ($0.067$ vs.\ $0.340$).
+  \item \textbf{Non-dominated lowest-DPD frontier and real-data $n_{\mathrm{cert}} = 3{,}000$ EB bounds on \texttt{ACSIncome}:} Across five completely disjoint \texttt{ACSIncome} cohorts ($20{,}000$ individuals), unconstrained models (\texttt{TabPFN-v2}, \texttt{XGBoost}, \texttt{CatBoost}, \texttt{LightGBM}, \texttt{LR}) incur substantial counterfactual instability ($\mathrm{CF\ Max}\ \Delta p = 0.1552$--$0.2397$) and sex disparity ($\mathrm{DPD} = 0.084$--$0.125$). Among \texttt{CF = 0} methods, \texttt{FARD v2 (Direct-Zero)} with $1/N$-scaled \texttt{additive\_hinge} sits on the non-dominated $(\mathrm{DPD}, \mathrm{AURC})$ frontier by achieving the \textbf{lowest demographic parity difference of all 12 models} ($\mathrm{DPD} = 0.025 \pm 0.017$), significantly reducing disparity relative to \texttt{TabPFN-v2-CF0} ($\Delta = -0.01302, p = 0.0018$), \texttt{EBM-CF0} ($\Delta = -0.01892, p = 0.0188$), \texttt{CatBoost-CF0} ($\Delta = -0.01382, p = 0.0082$), and unconstrained \texttt{TabPFN-v2} ($\Delta = -0.08425, p = 0.0002$), while cutting selective risk vs.\ \texttt{Fairlearn-EG} by $-0.11326$ ($0.100$ vs.\ $0.213, p < 0.0001$, 5/5 wins). Conversely, when abundant training labels ($N_{\mathrm{tr}} = 2{,}000$) eliminate the semantic-prior advantage, \texttt{TabPFN-v2-CF0} and \texttt{EBM-CF0} retain a modest $0.005$ AURC and $0.004$--$0.005$ AUROC edge ($p \le 0.0018$) over our low-degree additive hinge parametric form. Finally, evaluating Cohort~0 models on the disjoint $n_{\mathrm{cert}} = 3{,}000$ certification split ($\delta = 0.05$) yields non-vacuous Maurer--Pontil Empirical-Bernstein risk bounds: $\Delta\mathrm{Brier} = -0.00010$ (EB radius $0.00623$, UCB $+0.00613$) between \texttt{Aligned-Fair} and \texttt{Direct-Zero}, and $\Delta\mathrm{Brier} = +0.00057$ (radius $0.00840$, UCB $+0.00897$) alongside $\Delta_{0\text{-}1} = -0.00633$ (radius $0.01656$, UCB $+0.01023$) comparing \texttt{FARD v2 (Direct-Zero)} against \texttt{EBM-CF0}.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig9_tabpfn_and_acsincome.png}
+  \caption{Left: 5-seed AURC comparison adding \texttt{TabPFN-v2} and \texttt{TabPFN-v2-CF0} on Finance, Healthcare, and Law. Right: Large-scale Folktables \texttt{ACSIncome} fairness--selective risk frontier across 5 completely disjoint cohorts ($N_{\mathrm{tr}} = 2{,}000, N_{\mathrm{te}} = 2{,}000$ each); \texttt{FARD v2 (Direct-Zero)} achieves the lowest demographic parity disparity across all 12 models on the lower-left Pareto frontier.}
+  \label{fig:fig9}
+\end{figure}
+
+\subsection{FARD v3: Sparse-Interaction GAM, Guarded Ranking, and Disjoint Validation}
+
+To close the expressivity gap relative to non-parametric glass-box ensembles (\texttt{EBM-CF0}) and resolve methodological boundaries identified during internal audit, we introduce \textbf{FARD v3}, integrating three zero-API enhancements:
+\begin{enumerate}
+  \item \textbf{Multi-quantile sparse non-sensitive, non-monotonic interaction GAM (\texttt{gam\_sparse}):} Rather than relying on a single median knot with empty interactions in \texttt{additive\_hinge}, \texttt{IDEACalibrator} in \texttt{gam\_sparse} mode constructs multi-quantile continuous hinge bases ($(0.25,0.50,0.75)$ for $N < 300$; $(0.10,0.25,0.50,0.75,0.90)$ for $N \ge 300$) and runs a two-pass residual screening over non-sensitive, non-monotonic linear and binary representative features---strictly excluding both encoded sensitive columns $S$ and all monotonic-constrained predictors---to admit the top-$K$ pairwise interactions ($K = 4$ on small domains; $K = 6$ on \texttt{ACSIncome}). This guarantees exact global monotonicity alongside measured $\mathrm{CF\ Max}\ \Delta p = 0.0000$ across joint and per-attribute sensitive flips. Small-domain runs in this protocol use tuned regularization ($L_{1,\mathrm{inter}} = 0.01, L_{2,\mathrm{inter}} = 0.30, L_{2,\mathrm{hinge}} = 0.35$, under which \texttt{FARD v2} in Table~\ref{tab:fard_v3_10seed} is likewise re-evaluated rather than reusing Table~\ref{tab:sota_v2}). On \texttt{ACSIncome}, we match $\epsilon_{\mathrm{smooth}} = 0.0$ across both \texttt{FARD v2} and \texttt{FARD v3} (eliminating smoothing confounds), restore strictly inside-fold OOF basis selection (\texttt{basis\_opt = None}), and evaluate the pure-label regime ($v_{\mathrm{tr}} = \mathrm{None}, \gamma = 0$; curated 16-column encoding with 14 non-sensitive predictors).
+  \item \textbf{Threshold-aligned plug-in ranking and projection-aware OOF Fisher error probability:} Standard $\max(\hat{p}, 1-\hat{p})$ misranks uncertainty whenever the deployed threshold $t^* \neq 0.5$ (since predicted positive probability correctness for $\hat{y} = \mathbb{I}(\hat{p} \ge t^*)$ is $\hat{p}$, not $1-\hat{p}$, on $(t^*, 0.5)$). We evaluate \textbf{all models identically} under the threshold-aligned correctness score $\mathrm{conf}_{t^*}(\hat{p}) = \mathbb{I}(\hat{p} \ge t^*)\hat{p}_{\mathrm{clip}} + \mathbb{I}(\hat{p} < t^*)(1 - \hat{p}_{\mathrm{clip}})$ ($\mathrm{AURC}_{t^*}$, Bayes-optimal whenever $\hat{p}$ is conditionally calibrated around $t^*$), computed using exact unrounded interior threshold cutpoints in \texttt{select\_shared\_threshold}. Strictly on unprojected \texttt{Direct-Zero} MAP parameters---and bypassed cleanly on weight-projected \texttt{Aligned-Fair}, whose post-projection parameters no longer match Stage-1 Laplace--Fisher covariance---we apply a monotonic-sign-guarded ($\beta_1 > 0, \beta_2 \le 0$) OOF logistic ranker combining $\mathrm{logit}(\mathrm{conf}_{t^*})$ with $\log(1 + v_{\mathrm{stu}}(x)/\tilde{v}_{\mathrm{ref}})$ only when 3-fold OOF AURC improves by $> 5\times 10^{-4}$ ($\mathrm{AURC}_{\mathrm{ErrProb}}$).
+  \item \textbf{Unified Stage-2 candidate selection and per-branch disjoint evaluation:} Strictly inside training folds, Unified Stage-2 selects \texttt{Direct-Zero} whenever $\mathrm{DPD}_{\mathrm{OOF}} \le \tau_{\mathrm{dpd}}$ ($0.15$ small cohorts; $0.08$ \texttt{ACSIncome}) and $\mathrm{AURC}_{\mathrm{DZ}} \le \mathrm{AURC}_{\mathrm{AF}} + 0.002$, and falls back to \texttt{Aligned-Fair} otherwise. We evaluate \textbf{10 fixed-pool stability seeds} (\texttt{42..51}, 85\% overlapping slices) against the four external \texttt{CF = 0} baselines and \textbf{10 completely disjoint high-power \texttt{ACSIncome} cohorts} ($N_{\mathrm{tr}} = 2{,}000, N_{\mathrm{te}} = 2{,}000$ per cohort; $40{,}000$ individuals total), reporting per-branch (\texttt{DZ} and \texttt{Unified}) Fisher trigger counts, dedicated \texttt{ErrProb} vs.\ baseline $\mathrm{AURC}_{t^*}$ paired tests, and primary-attribute OOF $\mathrm{DPD} \le 0.22$ satisfaction (\texttt{Hit}).
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{10-seed fixed-pool stability benchmark (\texttt{CF = 0} methods, Mean $\pm$ Std; all measured $\mathrm{CF\ Max}\ \Delta p = 0.0000$; small-domain regularization $L_{1,\mathrm{inter}}=0.01, L_{2,\mathrm{inter}}=0.30, L_{2,\mathrm{hinge}}=0.35$). All models are evaluated identically on $\mathrm{AURC}_{\mathrm{std}}$, threshold-aligned $\mathrm{AURC}_{t^*}$, and OOF $\mathrm{DPD}\le 0.22$ satisfaction (\texttt{Hit}). Bold marks best \texttt{CF = 0} AURC, AUROC, or EOD per domain.}
+\label{tab:fard_v3_10seed}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+Domain & Model (Measured CF Max $\Delta p = 0$) & Acc $\uparrow$ & Macro-F1 $\uparrow$ & AUROC $\uparrow$ & DPD $\downarrow$ & EOD $\downarrow$ & $\mathrm{AURC}_{\mathrm{std}}$ $\downarrow$ & $\mathrm{AURC}_{t^*}$ / $\mathrm{ErrProb}$ $\downarrow$ & Hit \\
+\midrule
+\multirow{7}{*}{Finance}
+ & LightGBM-CF0 & $0.597\pm0.058$ & $0.579\pm0.043$ & $0.691\pm0.033$ & $0.159\pm0.043$ & $0.202\pm0.081$ & $0.257\pm0.045$ & $0.233\pm0.036$ / --- & 1.00 \\
+ & CatBoost-CF0 & $0.630\pm0.044$ & $0.607\pm0.032$ & $0.710\pm0.022$ & $0.181\pm0.041$ & $0.216\pm0.102$ & $0.226\pm0.040$ & $0.211\pm0.034$ / --- & 1.00 \\
+ & EBM-CF0 (Glass-Box) & $0.646\pm0.043$ & $0.616\pm0.028$ & $0.691\pm0.026$ & $0.140\pm0.047$ & $0.123\pm0.046$ & $0.211\pm0.035$ & $0.202\pm0.029$ / --- & 1.00 \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$) & $\mathbf{0.693\pm0.031}$ & $0.609\pm0.076$ & $0.630\pm0.030$ & $0.145\pm0.091$ & $0.204\pm0.129$ & $0.233\pm0.030$ & $0.233\pm0.030$ / --- & 1.00 \\
+ & FARD v2 (Aligned-Fair) & $0.663\pm0.041$ & $\mathbf{0.628\pm0.025}$ & $\mathbf{0.735\pm0.011}$ & $\mathbf{0.094\pm0.054}$ & $\mathbf{0.102\pm0.052}$ & $\mathbf{0.170\pm0.013}$ & $\mathbf{0.168\pm0.013}$ / $\mathbf{0.168}$ & 1.00 \\
+ & FARD v3 (GAM-Sparse DZ) & $0.661\pm0.048$ & $0.627\pm0.029$ & $\mathbf{0.735\pm0.011}$ & $0.132\pm0.064$ & $0.127\pm0.059$ & $0.174\pm0.028$ & $0.171\pm0.024$ / $0.172$ & 1.00 \\
+ & \textbf{FARD v3 (Unified $\equiv$ v2)} & $0.663\pm0.041$ & $\mathbf{0.628\pm0.025}$ & $\mathbf{0.735\pm0.011}$ & $\mathbf{0.094\pm0.054}$ & $\mathbf{0.102\pm0.052}$ & $\mathbf{0.170\pm0.013}$ & $\mathbf{0.168\pm0.013}$ / $\mathbf{0.168}$ & 1.00 \\
+\midrule
+\multirow{7}{*}{Healthcare}
+ & LightGBM-CF0 & $0.816\pm0.069$ & $0.808\pm0.076$ & $0.902\pm0.029$ & $0.171\pm0.089$ & $0.235\pm0.092$ & $0.095\pm0.028$ & $0.091\pm0.029$ / --- & 1.00 \\
+ & CatBoost-CF0 & $0.824\pm0.058$ & $0.817\pm0.064$ & $0.918\pm0.032$ & $0.224\pm0.084$ & $0.183\pm0.071$ & $\mathbf{0.066\pm0.020}$ & $\mathbf{0.063\pm0.021}$ / --- & 1.00 \\
+ & EBM-CF0 (Glass-Box) & $0.795\pm0.084$ & $0.777\pm0.126$ & $0.919\pm0.027$ & $\mathbf{0.135\pm0.093}$ & $0.160\pm0.077$ & $0.078\pm0.059$ & $0.066\pm0.039$ / --- & 1.00 \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$) & $\mathbf{0.825\pm0.030}$ & $\mathbf{0.824\pm0.030}$ & $0.865\pm0.038$ & $0.202\pm0.099$ & $0.181\pm0.070$ & $0.141\pm0.039$ & $0.142\pm0.039$ / --- & 1.00 \\
+ & FARD v2 (Aligned-Fair) & $0.813\pm0.046$ & $0.811\pm0.047$ & $0.903\pm0.029$ & $0.173\pm0.067$ & $\mathbf{0.094\pm0.033}$ & $0.103\pm0.035$ & $0.101\pm0.034$ / $0.101$ & 1.00 \\
+ & \textbf{FARD v3 (GAM-Sparse DZ)} & $0.798\pm0.058$ & $0.788\pm0.065$ & $\mathbf{0.925\pm0.027}$ & $0.153\pm0.074$ & $0.162\pm0.084$ & $0.080\pm0.034$ & $0.068\pm0.027$ / $0.068$ & 1.00 \\
+ & \textbf{FARD v3 (Unified)} & $0.811\pm0.046$ & $0.808\pm0.047$ & $0.904\pm0.032$ & $0.173\pm0.079$ & $0.120\pm0.056$ & $0.098\pm0.037$ & $0.097\pm0.036$ / $0.097$ & 1.00 \\
+\midrule
+\multirow{7}{*}{Law}
+ & LightGBM-CF0 & $\mathbf{0.636\pm0.030}$ & $0.626\pm0.028$ & $0.671\pm0.028$ & $0.239\pm0.058$ & $0.234\pm0.035$ & $0.326\pm0.044$ & $0.321\pm0.043$ / --- & 1.00 \\
+ & CatBoost-CF0 & $0.628\pm0.023$ & $0.624\pm0.021$ & $0.671\pm0.026$ & $0.249\pm0.040$ & $0.268\pm0.061$ & $0.328\pm0.047$ & $0.326\pm0.046$ / --- & 1.00 \\
+ & EBM-CF0 (Glass-Box) & $0.620\pm0.024$ & $0.615\pm0.028$ & $0.655\pm0.023$ & $\mathbf{0.203\pm0.058}$ & $0.244\pm0.070$ & $0.320\pm0.035$ & $0.319\pm0.033$ / --- & 1.00 \\
+ & Fairlearn-EG ($\mathrm{DP}\le 0.10$) & $0.633\pm0.036$ & $0.605\pm0.091$ & $0.635\pm0.023$ & $0.222\pm0.090$ & $\mathbf{0.216\pm0.097}$ & $0.313\pm0.027$ & $0.313\pm0.027$ / --- & 1.00 \\
+ & FARD v2 (Aligned-Fair) & $0.631\pm0.018$ & $\mathbf{0.628\pm0.017}$ & $0.682\pm0.018$ & $0.253\pm0.046$ & $0.248\pm0.061$ & $0.274\pm0.027$ & $0.272\pm0.024$ / $0.272$ & 1.00 \\
+ & \textbf{FARD v3 (GAM-Sparse DZ)} & $0.625\pm0.021$ & $0.623\pm0.018$ & $\mathbf{0.695\pm0.014}$ & $0.249\pm0.037$ & $0.263\pm0.056$ & $\mathbf{0.256\pm0.024}$ & $\mathbf{0.255\pm0.022}$ / $\mathbf{0.255}$ & 1.00 \\
+ & \textbf{FARD v3 (Unified)} & $0.629\pm0.018$ & $0.626\pm0.017$ & $0.684\pm0.017$ & $0.250\pm0.045$ & $0.242\pm0.062$ & $0.272\pm0.028$ & $0.270\pm0.025$ / $0.270$ & 1.00 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{De-confounded Folktables \texttt{ACSIncome} benchmark across 10 completely disjoint cohorts ($N_{\mathrm{tr}} = 2{,}000, N_{\mathrm{te}} = 2{,}000$ each; $40{,}000$ individuals total; curated 16-column encoding; pure-label $v_{\mathrm{tr}} = \mathrm{None}, \gamma = 0$; matched $\epsilon_{\mathrm{smooth}} = 0.0$ for \texttt{FARD v2}/\texttt{v3}; all measured $\mathrm{CF\ Max}\ \Delta p = 0.0000$, $\mathrm{DPD}\le 0.22$ Hit $= 1.00$). Inside-fold OOF basis selection picks \texttt{gam\_sparse\_k6} in 8/10 cohorts (\texttt{k0}: 1, \texttt{linear}: 1); Stage-2 chooses \texttt{Direct-Zero} in 8/10 cohorts and \texttt{Aligned-Fair} in 2/10; \texttt{ErrProb} Fisher triggers in 2/10 cohorts on both \texttt{DZ} and \texttt{Unified}.}
+\label{tab:fard_v3_acs10}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+Model (Measured CF Max $\Delta p = 0$) & Acc $\uparrow$ & Macro-F1 $\uparrow$ & AUROC $\uparrow$ & ECE $\downarrow$ & DPD $\downarrow$ & EOD $\downarrow$ & $\mathrm{AURC}_{\mathrm{std}}$ $\downarrow$ & $\mathrm{AURC}_{t^*}$ $\downarrow$ & $\mathrm{AURC}_{\mathrm{ErrProb}}$ $\downarrow$ \\
+\midrule
+LightGBM-CF0 & $0.780\pm0.008$ & $0.774\pm0.008$ & $0.865\pm0.008$ & $0.029\pm0.008$ & $0.043\pm0.021$ & $0.041\pm0.024$ & $0.094\pm0.007$ & $0.093\pm0.007$ & --- \\
+CatBoost-CF0 & $0.785\pm0.010$ & $0.779\pm0.010$ & $\mathbf{0.868\pm0.009}$ & $0.030\pm0.004$ & $0.048\pm0.015$ & $0.036\pm0.022$ & $\mathbf{0.092\pm0.008}$ & $\mathbf{0.091\pm0.008}$ & --- \\
+EBM-CF0 (Glass-Box SOTA) & $0.784\pm0.009$ & $0.779\pm0.008$ & $0.867\pm0.008$ & $0.024\pm0.004$ & $0.053\pm0.018$ & $\mathbf{0.028\pm0.023}$ & $\mathbf{0.092\pm0.007}$ & $0.092\pm0.007$ & --- \\
+Fairlearn-EG ($\mathrm{DP}\le 0.10$) & $0.779\pm0.008$ & $0.768\pm0.009$ & $0.765\pm0.009$ & $\mathbf{0.018\pm0.010}$ & $0.038\pm0.015$ & $0.047\pm0.021$ & $0.210\pm0.012$ & $0.210\pm0.012$ & --- \\
+FARD v2 (1-Knot DZ, $\epsilon_{\mathrm{smooth}}=0$) & $0.783\pm0.009$ & $0.776\pm0.011$ & $0.864\pm0.009$ & $0.022\pm0.006$ & $\mathbf{0.035\pm0.019}$ & $0.043\pm0.024$ & $0.096\pm0.007$ & $0.096\pm0.007$ & --- \\
+\textbf{FARD v3 (GAM-Sparse DZ)} & $\mathbf{0.787\pm0.009}$ & $\mathbf{0.780\pm0.009}$ & $0.866\pm0.009$ & $0.022\pm0.005$ & $0.039\pm0.018$ & $0.044\pm0.026$ & $0.094\pm0.008$ & $0.094\pm0.008$ & $\mathbf{0.093\pm0.008}$ \\
+\textbf{FARD v3 (Unified)} & $0.785\pm0.009$ & $0.779\pm0.009$ & $0.866\pm0.009$ & $0.021\pm0.005$ & $\mathbf{0.035\pm0.016}$ & $0.047\pm0.029$ & $0.094\pm0.008$ & $0.094\pm0.008$ & $0.094\pm0.008$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Tables~\ref{tab:fard_v3_10seed}--\ref{tab:fard_v3_acs10} and Figure~\ref{fig:fig10} yield four rigorous conclusions:
+\begin{enumerate}
+  \item \textbf{Fixed-pool 10-seed stability against external \texttt{CF = 0} competitors:} Across 10 fixed-pool subsamples, Finance \texttt{FARD v3 (Unified)} reduces cleanly to \texttt{FARD v2} (\texttt{linear} 10/10, \texttt{aligned\_fair} 10/10, \texttt{ErrProb} 0/10), confirming \texttt{FARD v2}'s superiority across all four external \texttt{CF = 0} competitors on $\mathrm{AURC}_{t^*}$ and $\mathrm{AURC}_{\mathrm{ErrProb}}$ (10/10 subsamples, unadjusted $p_{\mathrm{ttest}} \le 0.0018, p_{\mathrm{perm,2s}} = 0.0020$). On Law, \texttt{FARD v3 (Unified)} beats \texttt{EBM-CF0} (10/10, $p_{\mathrm{perm,2s}} = 0.0020$), \texttt{Fairlearn-EG} (10/10, $p_{\mathrm{perm,2s}} = 0.0020$), \texttt{LightGBM-CF0} (9/10, $p_{\mathrm{perm,2s}} = 0.0078$), and \texttt{CatBoost-CF0} (9/10, $p_{\mathrm{perm,2s}} = 0.0039$), while \texttt{Direct-Zero} lifts AUROC to $0.695$ and cuts $\mathrm{AURC}_{t^*} = \mathrm{AURC}_{\mathrm{ErrProb}}$ to $0.255$.
+  \item \textbf{Basis-selected \texttt{Direct-Zero} gains on Healthcare/Law and sparse-interaction gains on \texttt{ACSIncome}:} On Healthcare (\texttt{linear} 7/10, \texttt{gam\_sparse\_k0} 3/10) and Law (\texttt{linear} 10/10), inside-fold OOF selection admits no pairwise interactions (\texttt{k4} = 0/10), so Healthcare \texttt{Direct-Zero} gains (AUROC $0.925 \pm 0.027$, $\mathrm{AURC}_{t^*} = 0.068$, nearly matching \texttt{EBM-CF0} $0.919 / 0.066$ and \texttt{CatBoost-CF0} $0.918 / 0.063$, whereas \texttt{Unified} attains $0.904 / 0.097$ at lower EOD $0.120$) stem from parsimonious non-sensitive basis selection (\texttt{linear}/\texttt{k0}), unprojected \texttt{Direct-Zero}, and threshold-aligned ranking rather than interaction terms. Conversely, across the 10 strictly disjoint \texttt{ACSIncome} cohorts ($40{,}000$ individuals, pure-label $v_{\mathrm{tr}} = \mathrm{None}$), removing the smoothing confound and restoring inside-fold basis selection organically admits sparse interactions (\texttt{gam\_sparse\_k6}) in 8/10 cohorts: \texttt{FARD v3 (Direct-Zero)} achieves top Accuracy ($0.787$) and Macro-F1 ($0.780$) among all 7 \texttt{CF = 0} models, significantly beats matched \texttt{FARD v2} in \textbf{9/10 cohorts} ($\Delta\mathrm{AURC}_{t^*} = -0.00220, p_{\mathrm{ttest}} = 0.0177, p_{\mathrm{perm,2s}} = 0.0215$; \texttt{v3-DZ ErrProb} vs.\ \texttt{FARD v2} $\mathrm{AURC}_{t^*}$: $\Delta = -0.00239, p_{\mathrm{ttest}} = 0.0146, p_{\mathrm{perm,2s}} = 0.0195$; $\Delta\mathrm{AUROC} = +0.00188, p = 0.0257$), and establishes a clean Pareto trade-off against \texttt{EBM-CF0}---cutting sex DPD ($0.039$ vs.\ $0.053, p = 0.0077$; or $0.035$ under \texttt{Unified}, $p = 0.0064$ vs.\ \texttt{EBM-CF0} and $p = 0.0289$ vs.\ \texttt{CatBoost-CF0}) at a $0.0013$--$0.0015$ selective-risk difference ($\mathrm{AURC}_{t^*} = +0.00148, p_{\mathrm{ttest}} = 0.0490, p_{\mathrm{perm,2s}} = 0.0312$; \texttt{ErrProb} vs.\ \texttt{EBM-CF0} $\mathrm{AURC}_{t^*}$: $+0.00129, p_{\mathrm{ttest}} = 0.0764, p_{\mathrm{perm,2s}} = 0.0410$). On the disjoint Cohort~0 $n_{\mathrm{cert}} = 3{,}000$ split (per-pair $\delta = 0.05$ unadjusted; \texttt{Unified} chooses \texttt{Direct-Zero}, giving an identical EB row), \texttt{FARD v3 (Direct-Zero) - EBM-CF0} yields empirical $\Delta\mathrm{Brier} = -0.00079$ with Maurer--Pontil EB radius $0.00817$ (Brier UCB $+0.00738$, 0--1 UCB $+0.01969$) alongside lower held-out sex DPD ($0.072$ vs.\ $0.081$).
+  \item \textbf{Threshold-aligned evaluation and zero-regression \texttt{ErrProb} gating:} Replacing $\max(\hat{p}, 1-\hat{p})$ with $\mathrm{conf}_{t^*}(\hat{p})$ reduces or leaves unchanged empirical selective risk for nearly all models across our benchmarks whenever $t^* \neq 0.5$ (e.g., Finance \texttt{EBM-CF0} $0.211 \to 0.202$; \texttt{FARD v3} $0.170 \to 0.168$; Healthcare \texttt{EBM-CF0} $0.078 \to 0.066$; \texttt{FARD v3 DZ} $0.080 \to 0.068$), with only a $+0.001$ shift on randomized Healthcare \texttt{Fairlearn-EG} ($0.141 \to 0.142$). Enforcing monotonic sign constraints inside \texttt{fit\_error\_\allowbreak{}prob\_\allowbreak{}confidence\_oof} and applying it strictly on unprojected \texttt{Direct-Zero} weights eliminates small-$n$ ranker regressions completely across \texttt{Unified} ($0.168 == 0.168$ Finance; $0.097 == 0.097$ Healthcare; $0.270 == 0.270$ Law) and \texttt{Law DZ} ($0.255 == 0.255$; $0.0011$ self-difference on Finance \texttt{DZ}, $p = 0.3434$), while yielding modest positive re-ranking on \texttt{ACSIncome} ($0.094 \to 0.093$, $\Delta = -0.00019, p = 0.2411$).
+  \item \textbf{Transparent constraint-hit audit and remaining gaps:} Every tested model satisfies the training-fold $\mathrm{DPD} \le 0.22$ constraint in 100\% of runs ($\mathrm{Hit} = 1.00$); however, sampling variance on COMPAS (Law) leaves test-split DPD at $0.249$--$0.253$ across FARD variants ($0.203$--$0.249$ across external baselines), and on \texttt{ACSIncome} \texttt{CatBoost-CF0} retains a $0.0018$--$0.0020$ selective-risk edge over \texttt{FARD v3 (DZ)} ($0.091$ vs.\ $0.093$--$0.094, p \le 0.0195$) at higher sex disparity ($0.048$ vs.\ $0.035$--$0.039$).
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig10_fard_v3_upgrades.png}
+  \caption{FARD v3 validation. Left: 10-seed fixed-pool AURC comparing \texttt{EBM-CF0}, \texttt{Fairlearn-EG}, \texttt{FARD v2}, and \texttt{FARD v3} on unified $\mathrm{AURC}_{t^*}$, alongside projection-bypassed \texttt{ErrProb} (matching $\mathrm{AURC}_{t^*}$ identically across all three domains via bypass or non-triggering; Finance \texttt{FARD v3} matches \texttt{FARD v2} at $0.168$). Right: De-confounded Folktables \texttt{ACSIncome} fairness--selective risk frontier across 10 completely disjoint cohorts ($40{,}000$ individuals, $v_{\mathrm{tr}} = \mathrm{None}$, matched $\epsilon_{\mathrm{smooth}} = 0$); \texttt{FARD v3 (GAM-Sparse DZ)} cuts DPD to $0.039$ at $0.094$ AURC ($0.093$ \texttt{ErrProb}), while \texttt{FARD v3 (Unified)} reaches $\mathrm{DPD} = 0.035$ in the lower-left Pareto corner.}
+  \label{fig:fig10}
+\end{figure}
+
+\section{Discussion and Limitations}
+
+\subsection{Realistic Scope and Honest Contributions}
+
+Rather than claiming universal state-of-the-art performance across unconstrained black-box benchmarks, our empirical audit supports a precise, well-bounded Pareto thesis: when restricted to interpretable additive models enforcing exact counterfactual invariance on encoded sensitive indicators (\texttt{CF = 0}) under fairness constraints, \textbf{HiRisk-IDEA-FARD} establishes selective-risk and fairness--utility Pareto competitiveness across distinct evaluation regimes. Under the 5-seed equal-calibration protocol, \texttt{FARD v2} outperforms all 13 competitors on Finance selective risk---including \texttt{TabPFN-v2} and \texttt{TabPFN-v2-CF0} ($p \le 0.0271$, while \texttt{Fairlearn-EG} attains higher raw accuracy)---and strictly Pareto-dominates 12 of 13 in $(\mathrm{AUROC}\uparrow, \mathrm{AURC}\downarrow, \mathrm{DPD}\downarrow)$ (all except \texttt{v3}'s AUROC). Under the extended 10-seed fixed-pool stability check against the four external \texttt{CF = 0} baselines (\texttt{LightGBM-CF0}, \texttt{CatBoost-CF0}, \texttt{EBM-CF0}, \texttt{Fairlearn-EG}), \texttt{FARD v3 (Unified)} confirms 10/10 Finance wins (unadjusted $p_{\mathrm{perm,2s}} = 0.0020$, matching \texttt{FARD v2}) and 9/10 to 10/10 Law wins ($p_{\mathrm{perm,2s}} \le 0.0078$), while inside-fold basis selection plus unprojected \texttt{Direct-Zero} narrows Healthcare AUROC/AURC ($0.925 / 0.068$ vs.\ \texttt{EBM-CF0} $0.919 / 0.066$). On disjoint large-scale \texttt{ACSIncome} ($40{,}000$ individuals, $v_{\mathrm{tr}} = \mathrm{None}$), global-monotonic sparse interactions (\texttt{gam\_sparse\_k6}, selected in 8/10 cohorts) yield significant gains over matched \texttt{FARD v2} ($p = 0.0177$) alongside lower sex disparity than \texttt{EBM-CF0} ($0.035$--$0.039$ vs.\ $0.053, p \le 0.0077$). Meanwhile, within-loop weight attributions---significant Healthcare forced $\gamma=2$ wins over both mean-matched and permuted weights (5/5 wins, $p_{\mathrm{ttest}} \le 0.0086, p_{\mathrm{perm,2s}} = 0.0625$) and consistent directional Finance gated gains over mean-matched weights (5/5 wins, $p_{\mathrm{ttest}} = 0.1108, p_{\mathrm{perm,1s}} = 0.0312$)---support sample-wise non-sensitive epistemic ordering as an empirical regularizer beyond scalar tuning.
+
+\subsection{Limitations and Methodological Boundaries}
+
+Several technical boundaries must be respected when interpreting or deploying HiRisk-IDEA-FARD:
+\begin{enumerate}
+  \item \textbf{Risk upper bounds vs.\ zero-excess-risk certificates and small-$n$ approximations:} On Cohort~0 of \texttt{ACSIncome} ($n_{\mathrm{cert}} = 3{,}000$, pure-label $v_{\mathrm{tr}} = \mathrm{None}$ without LLM distillation), Maurer--Pontil Empirical-Bernstein bounds quantify tight finite-sample error tolerances relative to \texttt{FARD v2} and \texttt{EBM-CF0} (Brier radius $\le 0.00817$, Brier UCB $+0.00568$ to $+0.00738$, 0--1 UCB $+0.01642$ to $+0.01969$, unadjusted per-pair $\delta = 0.05$); because these UCBs remain strictly positive, they bound excess risk at tolerance $\sim 0.007$--$0.020$ rather than certifying non-inferiority at $\tau = 0$. In real small-$n$ cohorts ($N_{\mathrm{tr}} \le 150$), EB bounds are vacuous ($+0.16$ to $+0.26$), so Stage-1 uses an approximate paired normal UCB ($\tau_{\mathrm{risk}} = 0.003$) and carries no finite-sample distribution-free certificate on Stage-2 aligned classifiers.
+  \item \textbf{Sequential OOF selection vs.\ nested cross-fitting and asymmetric model-selection budgets:} Strictly within \texttt{X\_tr}, FARD sequentially reuses \texttt{y\_tr} across OOF basis selection, Stage-1 $\gamma$ gating, Platt scaling, threshold selection $t^*$, Stage-2 selection, and \texttt{ErrProb} fitting rather than executing full doubly-nested cross-fitting; external tree baselines instead use fixed literature hyperparameters under equal OOF Platt/$t^*$ calibration, and Fairlearn's randomized \texttt{\_pmf\_predict} probabilities alter its native randomized parity guarantees once thresholded via Platt calibration.
+  \item \textbf{Fixed-pool overlap, curated \texttt{ACSIncome} features, and Law/Healthcare Pareto gaps:} While \texttt{ACSIncome} validates 10 strictly disjoint cohorts ($N = 40{,}000$), it uses a curated 16-column feature representation (including immigration proxy \texttt{us\_born} among the 14 non-sensitive predictors) rather than Folktables' 40+ one-hot encoding, and operates purely without LLM distillation ($v_{\mathrm{tr}} = \mathrm{None}$). Conversely, 5-seed and 10-seed small-domain sweeps resample 85\% overlapping slices of fixed cached pools (\texttt{1,459} cached LLM queries from a single teacher \texttt{Qwen4-35B-A3B} using shared 4-shot exemplars and pool base rates), and multiple-baseline $p$-values are exploratory and unadjusted. Moreover, COMPAS test-split DPD stays at $0.249$--$0.253$ across FARD variants ($0.203$--$0.249$ for external baselines) due to partition variance, and \texttt{CatBoost-CF0} keeps a $0.0018$--$0.0020$ selective-risk edge on \texttt{ACSIncome} at higher disparity.
+  \item \textbf{Encoding-relative counterfactual scope and confidence-gate boundaries:} \texttt{Direct-Zero} enforces $\mathrm{CF} = 0$ strictly under counterfactual flips of encoded sensitive indicators $S$ while holding encoded covariates $R$ fixed. Consequently, when binary age indicators (\texttt{is\_young} on \texttt{german\_credit}; \texttt{is\_elderly} on \texttt{heart\_disease}) or composite indicators (\texttt{is\_female\_or\_divorced}) coexist with continuous \texttt{age} in $R$, \texttt{Direct-Zero} leaves continuous-age pathways untouched (relying on \texttt{Aligned-Fair} proxy regularization rather than full age invariance). Finally, naive Fisher division $1 + \lambda v_{\mathrm{stu}}(x)/\tilde{v}_{\mathrm{ref}}$ around $\max(\hat{p}, 1-\hat{p})$ degrades calibration, and even guarded Fisher \texttt{ErrProb} is theoretically valid only on unprojected \texttt{Direct-Zero} parameters and is therefore bypassed on weight-projected \texttt{Aligned-Fair}.
+\end{enumerate}
+
+\section*{Data Availability Statement}
+The datasets analyzed in this study are publicly available standard machine learning and algorithmic fairness benchmarks (\texttt{german\_credit}, Cleveland \texttt{heart\_disease}, ProPublica \texttt{compas}, and Folktables \texttt{ACSIncome} California 2018 1-Year PUMS). The full codebase, cached SQLite LLM verbal queries, verification scripts, and output JSON/Markdown tables are archived in the accompanying repository at \url{https://github.com/Cheerssom/HiRisk-IDEA-FARD}.
+
+\section*{Author Contributions}
+Junyi Zhang: Conceptualization, Methodology, Software, Validation, Formal analysis, Data curation, Visualization, Writing -- original draft, Writing -- review \& editing.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\section*{Conflict of Interest}
+The author declares that the research was conducted in the absence of any commercial or financial relationships that could be construed as a potential conflict of interest.
+
+\section*{Generative AI Statement}
+The human author led and performed the primary scientific work of this study, including problem formulation, methodological design, experimental protocol specification, mathematical scope verification, and all final scientific judgments. Generative AI tools (Google Gemini, OpenAI GPT, Qwen4, and DeepSeek) were used strictly in an assistive capacity for English language editing, LaTeX formatting, auxiliary evaluation/analysis scripting, and consistency auditing. The author independently reviewed, verified, and validated all code, numerical results, and manuscript content, and takes full responsibility for the accuracy, originality, and integrity of the work.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

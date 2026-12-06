@@ -1,0 +1,187 @@
+{
+  "dataset": "heart_disease",
+  "domain": "Healthcare",
+  "model_name": "Qwen4-35B-A3B",
+  "n_train": 100,
+  "n_cal": 43,
+  "n_test": 65,
+  "primary_sensitive_col": "is_male",
+  "cache_entries": 675,
+  "calibrated_verbal_centers": [
+    0.1355,
+    0.2521,
+    0.2671,
+    0.5459,
+    0.5609,
+    0.6921,
+    0.8087
+  ],
+  "counterfactual_flip_max_diff": {
+    "vanilla_zero": 0.0,
+    "hirisk_ortho": 0.0
+  },
+  "models": {
+    "LogisticRegression (Supervised)": {
+      "accuracy": 0.8615384615384616,
+      "macro_f1": 0.8610121168923734,
+      "auroc": 0.9224137931034484,
+      "ece": 0.07637835940201079,
+      "brier": 0.10576246406868456,
+      "dpd": 0.37554112554112556,
+      "eod": 0.2857142857142857,
+      "fpr_gap": 0.2857142857142857,
+      "proxy_leakage": 0.3782938169609502
+    },
+    "BlackBox LLM (Qwen4-35B-A3B)": {
+      "accuracy": 0.7384615384615385,
+      "macro_f1": 0.7374673319078167,
+      "auroc": 0.8271072796934866,
+      "ece": 0.1163076923076924,
+      "brier": 0.17465846153846154,
+      "dpd": 0.2056277056277056,
+      "eod": 0.09523809523809523,
+      "fpr_gap": 0.09523809523809523,
+      "proxy_leakage": 0.22018239978095822
+    },
+    "Vanilla IDEA (Raw)": {
+      "accuracy": 0.8615384615384616,
+      "macro_f1": 0.8603485318691811,
+      "auroc": 0.9051724137931035,
+      "ece": 0.20710361661201876,
+      "brier": 0.1564960828229884,
+      "dpd": 0.33008658008658015,
+      "eod": 0.23809523809523808,
+      "fpr_gap": 0.23809523809523808,
+      "proxy_leakage": 0.36884517610991413
+    },
+    "Vanilla IDEA + Direct Zero": {
+      "accuracy": 0.7538461538461538,
+      "macro_f1": 0.7357723577235773,
+      "auroc": 0.9003831417624522,
+      "ece": 0.20548888609967786,
+      "brier": 0.16530404068698096,
+      "dpd": 0.0800865800865801,
+      "eod": 0.35507246376811596,
+      "fpr_gap": 0.14285714285714285,
+      "proxy_leakage": 0.174293176620601
+    },
+    "HiRisk-IDEA (Mixed Raw)": {
+      "accuracy": 0.8769230769230769,
+      "macro_f1": 0.8754789272030651,
+      "auroc": 0.9013409961685824,
+      "ece": 0.19942576879793775,
+      "brier": 0.14960440505322178,
+      "dpd": 0.30735930735930733,
+      "eod": 0.19047619047619047,
+      "fpr_gap": 0.19047619047619047,
+      "proxy_leakage": 0.3442289236415348
+    },
+    "HiRisk-IDEA + Ortho Debias": {
+      "accuracy": 0.8153846153846154,
+      "macro_f1": 0.8099415204678362,
+      "auroc": 0.8955938697318007,
+      "ece": 0.15438306322510573,
+      "brier": 0.152257691234579,
+      "dpd": 0.21645021645021645,
+      "eod": 0.19047619047619047,
+      "fpr_gap": 0.19047619047619047,
+      "proxy_leakage": 0.1993168743802538
+    }
+  },
+  "conformal_gates": {
+    "alpha_0.10": {
+      "alpha": 0.1,
+      "q_hat": 0.5505954870054155,
+      "conformal_coverage": 0.8923076923076924,
+      "abstain_rate": 0.15384615384615385,
+      "accepted_rate": 0.8461538461538461,
+      "base_accuracy": 0.8153846153846154,
+      "selective_accuracy": 0.8727272727272727,
+      "aurc": 0.06893877578424981
+    },
+    "alpha_0.15": {
+      "alpha": 0.15,
+      "q_hat": 0.48944509531124636,
+      "conformal_coverage": 0.8153846153846154,
+      "abstain_rate": 0.03076923076923077,
+      "accepted_rate": 0.9692307692307692,
+      "base_accuracy": 0.8153846153846154,
+      "selective_accuracy": 0.8412698412698413,
+      "aurc": 0.06893877578424981
+    }
+  },
+  "top_weights_hirisk_raw": {
+    "main_effects": [
+      [
+        "has_colored_vessels",
+        0.40223304283186984
+      ],
+      [
+        "asymptomatic_chest_pain",
+        0.38774897865202873
+      ],
+      [
+        "is_male",
+        0.379043843395705
+      ],
+      [
+        "reversible_thal_defect",
+        0.3325858591655264
+      ],
+      [
+        "exercise_angina",
+        0.2754579418030522
+      ],
+      [
+        "flat_or_down_slope",
+        0.21527721747030873
+      ],
+      [
+        "age__knot_2",
+        -0.17210877836989133
+      ],
+      [
+        "maximum_heart_rate_achieved__knot_1",
+        -0.11201299967976151
+      ]
+    ],
+    "interactions": []
+  },
+  "top_weights_hirisk_ortho": {
+    "main_effects": [
+      [
+        "has_colored_vessels",
+        0.44258217503003516
+      ],
+      [
+        "asymptomatic_chest_pain",
+        0.39228637028929914
+      ],
+      [
+        "reversible_thal_defect",
+        0.3798246210246199
+      ],
+      [
+        "exercise_angina",
+        0.30361982027258083
+      ],
+      [
+        "flat_or_down_slope",
+        0.21321393853208837
+      ],
+      [
+        "age__knot_2",
+        -0.1720434700509068
+      ],
+      [
+        "oldpeak__knot_0",
+        0.12877990093500102
+      ],
+      [
+        "oldpeak__lin",
+        0.12877990093500014
+      ]
+    ],
+    "interactions": []
+  }
+}

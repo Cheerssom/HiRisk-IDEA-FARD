@@ -1,0 +1,31 @@
+# Secrets & environment variables
+.env
+**/.env
+*.env
+
+# Python / IDE / runtime caches
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+catboost_info/
+
+# Archives & temporary preview artifacts
+*.zip
+manuscript/_preview/
+
+# LaTeX intermediate build files (keep main.tex, references.bib, figures/, main.pdf)
+manuscript/*.aux
+manuscript/*.bbl
+manuscript/*.blg
+manuscript/*.log
+manuscript/*.out
+manuscript/*.toc
+manuscript/*.fls
+manuscript/*.fdb_latexmk
+manuscript/*.synctex.gz
+
+# Auto-downloaded large raw datasets (keep cache/llm_cache.sqlite!)
+hirisk_idea/cache/datasets/

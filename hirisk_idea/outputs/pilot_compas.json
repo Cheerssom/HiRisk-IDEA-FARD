@@ -1,0 +1,187 @@
+{
+  "dataset": "compas",
+  "domain": "Law",
+  "model_name": "Qwen4-35B-A3B",
+  "n_train": 150,
+  "n_cal": 987,
+  "n_test": 200,
+  "primary_sensitive_col": "is_african_american",
+  "cache_entries": 1022,
+  "calibrated_verbal_centers": [
+    0.0641,
+    0.1656,
+    0.3991,
+    0.4908,
+    0.5058,
+    0.6905,
+    0.9287
+  ],
+  "counterfactual_flip_max_diff": {
+    "vanilla_zero": 0.0,
+    "hirisk_ortho": 0.0
+  },
+  "models": {
+    "LogisticRegression (Supervised)": {
+      "accuracy": 0.61,
+      "macro_f1": 0.6032956972841013,
+      "auroc": 0.6458816412944853,
+      "ece": 0.13401855936356047,
+      "brier": 0.2398359822862296,
+      "dpd": 0.2847454195768802,
+      "eod": 0.3423423423423423,
+      "fpr_gap": 0.15830115830115826,
+      "proxy_leakage": 0.38755845821243223
+    },
+    "BlackBox LLM (Qwen4-35B-A3B)": {
+      "accuracy": 0.58,
+      "macro_f1": 0.5738636363636364,
+      "auroc": 0.6472426655912894,
+      "ece": 0.11149999999999996,
+      "brier": 0.239906,
+      "dpd": 0.19870432229982793,
+      "eod": 0.20077220077220082,
+      "fpr_gap": 0.20077220077220082,
+      "proxy_leakage": 0.277889353507628
+    },
+    "Vanilla IDEA (Raw)": {
+      "accuracy": 0.67,
+      "macro_f1": 0.6634026927784578,
+      "auroc": 0.6812178647041032,
+      "ece": 0.09399963348206612,
+      "brier": 0.22858995756675057,
+      "dpd": 0.4647231501164085,
+      "eod": 0.4804804804804805,
+      "fpr_gap": 0.3370656370656371,
+      "proxy_leakage": 0.46174696147906674
+    },
+    "Vanilla IDEA + Direct Zero": {
+      "accuracy": 0.63,
+      "macro_f1": 0.6073853989813243,
+      "auroc": 0.6596431091843936,
+      "ece": 0.05916797245040348,
+      "brier": 0.23301980689203344,
+      "dpd": 0.24000404899281305,
+      "eod": 0.22122122122122118,
+      "fpr_gap": 0.16563706563706562,
+      "proxy_leakage": 0.2626984714060147
+    },
+    "HiRisk-IDEA (Mixed Raw)": {
+      "accuracy": 0.675,
+      "macro_f1": 0.6659042430161137,
+      "auroc": 0.7069765097288033,
+      "ece": 0.08186425580919991,
+      "brier": 0.21804515944088862,
+      "dpd": 0.40854337483550973,
+      "eod": 0.39789789789789787,
+      "fpr_gap": 0.2934362934362934,
+      "proxy_leakage": 0.455899824109164
+    },
+    "HiRisk-IDEA + Ortho Debias": {
+      "accuracy": 0.66,
+      "macro_f1": 0.6498815775924209,
+      "auroc": 0.6979030144167758,
+      "ece": 0.07006541705920667,
+      "brier": 0.22044946226298984,
+      "dpd": 0.23534770725781962,
+      "eod": 0.22422422422422422,
+      "fpr_gap": 0.11158301158301157,
+      "proxy_leakage": 0.35929884958436487
+    }
+  },
+  "conformal_gates": {
+    "alpha_0.10": {
+      "alpha": 0.1,
+      "q_hat": 0.6081157052969939,
+      "conformal_coverage": 0.915,
+      "abstain_rate": 0.64,
+      "accepted_rate": 0.36,
+      "base_accuracy": 0.66,
+      "selective_accuracy": 0.7638888888888888,
+      "aurc": 0.24519973690393462
+    },
+    "alpha_0.15": {
+      "alpha": 0.15,
+      "q_hat": 0.5742173720748456,
+      "conformal_coverage": 0.855,
+      "abstain_rate": 0.465,
+      "accepted_rate": 0.535,
+      "base_accuracy": 0.66,
+      "selective_accuracy": 0.7289719626168224,
+      "aurc": 0.24519973690393462
+    }
+  },
+  "top_weights_hirisk_raw": {
+    "main_effects": [
+      [
+        "is_young_adult",
+        0.21227293855596396
+      ],
+      [
+        "multiple_priors",
+        0.20236037880147983
+      ],
+      [
+        "is_felony",
+        0.17157266488021827
+      ],
+      [
+        "priors_count__lin",
+        0.14147110647610464
+      ],
+      [
+        "priors_count__knot_0",
+        0.14147110647610464
+      ],
+      [
+        "age__lin",
+        -0.13901195698355193
+      ],
+      [
+        "has_juv_misd",
+        0.11257433537359177
+      ],
+      [
+        "is_african_american",
+        0.10905774996061235
+      ]
+    ],
+    "interactions": []
+  },
+  "top_weights_hirisk_ortho": {
+    "main_effects": [
+      [
+        "is_young_adult",
+        0.21065679400940462
+      ],
+      [
+        "multiple_priors",
+        0.20517674653308182
+      ],
+      [
+        "is_felony",
+        0.16905256110217937
+      ],
+      [
+        "age__lin",
+        -0.14389386736428533
+      ],
+      [
+        "priors_count__knot_0",
+        0.1433302922136277
+      ],
+      [
+        "priors_count__lin",
+        0.1433302922136268
+      ],
+      [
+        "has_juv_misd",
+        0.11588994515652803
+      ],
+      [
+        "priors_count__knot_1",
+        0.0643442905465541
+      ]
+    ],
+    "interactions": []
+  }
+}

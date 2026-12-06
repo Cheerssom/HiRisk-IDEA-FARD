@@ -1,0 +1,14 @@
+numpy>=1.26.0
+scipy>=1.11.0
+scikit-learn>=1.4.0
+pandas>=2.1.0
+requests>=2.31.0
+matplotlib>=3.8.0
+python-dotenv>=1.0.0
+xgboost>=2.0.0
+lightgbm>=4.0.0
+catboost>=1.2.0
+interpret>=0.6.0
+fairlearn>=0.10.0
+folktables>=0.0.12
+tabpfn>=2.0.0
